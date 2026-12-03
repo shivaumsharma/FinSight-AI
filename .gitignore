@@ -117,3 +117,6 @@ web/node_modules/
 
 # Research sprint sandbox data (large, regenerable)
 research/data/
+
+# One-off debugging output
+investigate_*.log
