@@ -303,3 +303,5 @@ The script prints exactly what's still needed afterward (filling in real `.env` 
 ## Author
 
 **Shivaum Shekhar Sharma** — Computer Science Engineering (Data Science), Manipal Institute of Technology
+
+Assisted by Claude.
