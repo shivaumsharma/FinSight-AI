@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { DEMO_MODE } from "./demoMode";
 
 // httpOnly session cookie holding the FastAPI-issued session token --
 // never readable from client-side JS, same credential-safety principle
@@ -13,6 +14,7 @@ const SESSION_MAX_AGE_SECONDS = 30 * 24 * 3600;
 // version history -- synchronous access was deprecated starting
 // v15.0.0-RC) -- every caller must await this.
 export async function getSessionToken(): Promise<string | undefined> {
+  if (DEMO_MODE) return "demo";
   const store = await cookies();
   return store.get(SESSION_COOKIE_NAME)?.value;
 }

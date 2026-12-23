@@ -4,7 +4,7 @@ An agentic equity-research and paper-trading platform built using Python, FastAP
 
 The platform combines an LLM tool-planning agent, a real DCF valuation engine, retrieval-augmented generation over live regulatory filings, a self-evaluation scoring pass, a 31-signal quantitative factor scorecard, a simulated paper-trading layer, voice input, and a rigorously benchmarked evaluation framework into one deployable, tested system.
 
-**[Try the full platform →](https://web-ten-blond-39.vercel.app)**
+**[Open the demo →](https://web-ten-blond-39.vercel.app)** It runs on saved data: three real reports and a snapshot of market data, with no login. The hosted backend is switched off to avoid running costs, so new research, chat, voice and paper trading need a local setup.
 
 ---
 
@@ -115,7 +115,7 @@ Every tool reads from and writes to one shared `ResearchContext` object. The pla
 | Orchestration | Hand-rolled controller, plus a LangGraph port kept alongside it as a documented, benchmarked alternative — see [EVALUATION.md](EVALUATION.md) |
 | Caching | Redis — content-addressed for valuation/narrative output, TTL-only for statement fetches; degrades to a no-op if unreachable |
 | Report output | reportlab (downloadable PDF) |
-| Deployment | AWS Elastic Beanstalk (API, Terraform-defined) + CloudFront (HTTPS termination in front of it) + Vercel (frontend); Google Cloud Run supported but currently down (GCP project billing disabled); Railway and a plain DigitalOcean droplet (`infra/digitalocean_droplet_setup.sh`) both supported as alternatives |
+| Deployment | Vercel (frontend, saved-data demo). The API ran on AWS Elastic Beanstalk (Terraform-defined) behind CloudFront and is now switched off; Google Cloud Run, Railway and a plain DigitalOcean droplet (`infra/digitalocean_droplet_setup.sh`) are supported as alternatives |
 | Testing / CI | pytest (1,171 test functions, 69 files), GitHub Actions with failure-annotation diagnostics |
 
 ---
@@ -232,7 +232,9 @@ See `.env.example` and `web/.env.example` for the full list of required/optional
 
 ## Deployment
 
-The FastAPI backend previously ran on **Google Cloud Run**, but that GCP project currently has billing disabled (no payment method attached), so the Cloud Run service is down. `infra/` defines an equivalent **AWS Elastic Beanstalk** stack via Terraform as the replacement — see `infra/README.md` for current status. The EC2/EB environment is applied and healthy, fronted by a **CloudFront** distribution for HTTPS termination (Single-Instance EB has no load balancer to terminate TLS itself) — live at `https://d3iltp1nnt4rbu.cloudfront.net`. The Next.js frontend deploys to **Vercel**. Railway remains fully supported as an alternative single-service deploy for the API. The Cloud Run setup steps below are kept for reference since the same Dockerfile-based flow applies to any of these targets.
+The public demo is the Next.js frontend on **Vercel**, built with `NEXT_PUBLIC_FINSIGHT_DEMO=1`. In that mode every request is answered from the saved responses in `web/src/demo/data`, so it needs no backend. Leave the variable unset to use a real backend.
+
+The FastAPI backend is not hosted at the moment. It ran on **Google Cloud Run**, then on **AWS Elastic Beanstalk** behind **CloudFront** (Terraform in `infra/`), and was switched off to avoid running costs. The steps below are kept for hosting it again; Railway is supported as well.
 
 **Backend (Cloud Run), one-time setup:**
 1. Create a GCP project, enable Cloud Run, Cloud Build, and Artifact Registry.

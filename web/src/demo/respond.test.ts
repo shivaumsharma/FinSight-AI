@@ -1,0 +1,90 @@
+import { existsSync } from "node:fs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { SAVED_REPORTS, findSavedReport } from "@/lib/demoMode";
+import { demoResponse } from "./respond";
+
+const API = "http://localhost:8000";
+const get = async (path: string) => {
+  const resp = await demoResponse(API + path);
+  return { status: resp.status, body: await resp.json() };
+};
+const post = async (path: string, body?: unknown) => {
+  const resp = await demoResponse(API + path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: resp.status, body: await resp.json() };
+};
+
+describe("saved reports", () => {
+  it("each has its report, matching ticker and PDF", async () => {
+    for (const r of SAVED_REPORTS) {
+      const { status, body } = await get(`/v1/research/${r.jobId}`);
+      expect(status).toBe(200);
+      expect(body.result.ticker).toBe(r.ticker);
+      expect(existsSync(`public/demo-reports/${r.jobId}.pdf`)).toBe(true);
+    }
+  });
+
+  it.each([
+    ["Should I buy AAPL?", "AAPL"],
+    ["is apple a good stock", "AAPL"],
+    ["Should I invest in RELIANCE.NS?", "RELIANCE.NS"],
+    ["buy Bajaj Finance.", "BAJFINANCE.NS"],
+  ])("%s opens %s", (question, ticker) => expect(findSavedReport(question)?.ticker).toBe(ticker));
+
+  it.each(["", "Should I buy NVDA?", "pineapple futures"])("%j has no saved report", (q) =>
+    expect(findSavedReport(q)).toBeUndefined()
+  );
+
+  it("refuses new research", async () => {
+    expect((await post("/v1/research", { question: "NVDA" })).body.code).toBe("DEMO_MODE");
+    expect((await post("/v1/research")).status).toBe(403);
+  });
+});
+
+it("serves every stock page section it links to", async () => {
+  for (const t of ["AAPL", "MSFT", "NVDA", "TSLA", "RELIANCE.NS", "BAJFINANCE.NS"]) {
+    for (const s of ["overview", "financials?period=yearly", "insights", "events", "similar", "portfolio-fit"]) {
+      expect((await get(`/v1/stocks/${t}/${s}`)).status, `${t} ${s}`).toBe(200);
+    }
+    for (const r of ["1mo", "3mo", "6mo", "1y", "2y", "5y"]) {
+      expect((await get(`/v1/stocks/${t}/technicals?range=${r}`)).body.price_history.length).toBeGreaterThan(10);
+    }
+  }
+});
+
+it("filters, sorts and limits the screener", async () => {
+  const { body } = await get("/v1/market/screener?pe_max=20&sort_by=pe_ratio&sort_desc=false&limit=5");
+  const pes = body.results.map((r: { pe_ratio: number }) => r.pe_ratio);
+  expect(pes).toHaveLength(5);
+  expect(Math.max(...pes)).toBeLessThanOrEqual(20);
+  expect([...pes].sort((a, b) => a - b)).toEqual(pes);
+});
+
+it("refuses writes and unknown data without throwing", async () => {
+  expect((await post("/v1/orders", { ticker: "AAPL" })).status).toBe(403);
+  expect((await demoResponse(`${API}/v1/watchlist/AAPL`, { method: "DELETE" })).status).toBe(403);
+  expect((await get("/v1/stocks/ZZZZ/overview")).status).toBe(404);
+  expect((await get("/v1/nope")).status).toBe(404);
+  const bad = await demoResponse(`${API}/v1/research`, { method: "POST", body: "{" });
+  expect(bad.status).toBe(403);
+});
+
+describe("proxyFetch", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it.each([
+    ["1", 0],
+    ["", 1],
+  ])("with the switch set to %j calls the backend %i times", async (flag, calls) => {
+    vi.stubEnv("NEXT_PUBLIC_FINSIGHT_DEMO", flag);
+    const fetchMock = vi.fn(async () => new Response("{}"));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.resetModules();
+    const { proxyFetch } = await import("@/lib/proxyFetch");
+    expect((await proxyFetch(`${API}/v1/auth/me`)).status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(calls);
+  });
+});

@@ -3,6 +3,7 @@
 // object for a ticker unchanged unless its price changed, so memoized rows skip work.
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { DEMO_MODE } from "./demoMode";
 import { PriceStream, type PriceStreamOptions, type StreamStatus, type Tick } from "./priceStream";
 
 export interface LiveQuote {
@@ -72,6 +73,7 @@ export class LivePriceStore {
   // Registers interest in tickers; returns the release function. The connection opens with the first interest and
   // closes when the last is released.
   watch(tickers: string[]): () => void {
+    if (DEMO_MODE) return () => {};
     const unique = Array.from(new Set(tickers.map((t) => t.toUpperCase())));
     for (const t of unique) this.refs.set(t, (this.refs.get(t) ?? 0) + 1);
     this.sync();

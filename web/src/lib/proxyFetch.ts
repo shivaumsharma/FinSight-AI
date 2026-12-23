@@ -22,9 +22,15 @@
 // those are different situations and must not be handled identically
 // (see useAuth.ts's own comment on why /api/auth/me in particular
 // cares about this).
+import { DEMO_MODE } from "./demoMode";
+
 export const BACKEND_UNREACHABLE_STATUS = 503;
 
 export async function proxyFetch(input: string, init?: RequestInit): Promise<Response> {
+  if (DEMO_MODE) {
+    const { demoResponse } = await import("@/demo/respond");
+    return demoResponse(input, init);
+  }
   try {
     return await fetch(input, init);
   } catch {

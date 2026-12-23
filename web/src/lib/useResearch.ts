@@ -76,6 +76,36 @@ export function useResearch() {
     }
   }, []);
 
+  // For redisplaying an already-completed report (a Recent Reports row
+  // click) -- one GET, no polling loop, no new POST /v1/research. Only
+  // handles the "done" case: a Recent Reports row is only ever shown
+  // for a job that already completed (see db.list_recent_jobs's own
+  // status='done' filter), so a queued/running/error response here
+  // would mean the row itself was stale, not something this needs to
+  // render a progress UI for.
+  const loadJob = useCallback(async (jobId: string) => {
+    cancelledRef.current = true;
+    let resp: Response;
+    try {
+      resp = await fetch(`/api/research/${jobId}`, { cache: "no-store" });
+    } catch {
+      setState((s) => ({ ...s, status: "error", errorMessage: "Couldn't reach the research service. Check your connection and try again." }));
+      return;
+    }
+    const data: JobResponse = await resp.json();
+    if (data.status === "done" && data.result) {
+      setState({
+        status: "done",
+        jobId,
+        result: data.result,
+        errorMessage: null,
+        latencySeconds: null,
+        fromCache: false,
+        progress: null,
+      });
+    }
+  }, []);
+
   const submit = useCallback(async (question: string) => {
     cancelledRef.current = false;
     setState({ ...IDLE_STATE, status: "submitting" });
@@ -103,7 +133,12 @@ export function useResearch() {
       return;
     }
 
-    const { job_id: jobId } = await submitResp.json();
+    const { job_id: jobId, saved } = await submitResp.json();
+    // Demo mode only: the report already exists, so there is nothing to wait for or time.
+    if (saved) {
+      await loadJob(jobId);
+      return;
+    }
     setState((s) => ({ ...s, status: "running", jobId }));
 
     // Client-side polling loop: a browser tab can't hold a synchronous wait
@@ -150,37 +185,7 @@ export function useResearch() {
       // not "undefined vs null" depending on which status this tick was.
       setState((s) => ({ ...s, progress: data.progress ?? null }));
     }
-  }, []);
-
-  // For redisplaying an already-completed report (a Recent Reports row
-  // click) -- one GET, no polling loop, no new POST /v1/research. Only
-  // handles the "done" case: a Recent Reports row is only ever shown
-  // for a job that already completed (see db.list_recent_jobs's own
-  // status='done' filter), so a queued/running/error response here
-  // would mean the row itself was stale, not something this needs to
-  // render a progress UI for.
-  const loadJob = useCallback(async (jobId: string) => {
-    cancelledRef.current = true;
-    let resp: Response;
-    try {
-      resp = await fetch(`/api/research/${jobId}`, { cache: "no-store" });
-    } catch {
-      setState((s) => ({ ...s, status: "error", errorMessage: "Couldn't reach the research service. Check your connection and try again." }));
-      return;
-    }
-    const data: JobResponse = await resp.json();
-    if (data.status === "done" && data.result) {
-      setState({
-        status: "done",
-        jobId,
-        result: data.result,
-        errorMessage: null,
-        latencySeconds: null,
-        fromCache: false,
-        progress: null,
-      });
-    }
-  }, []);
+  }, [loadJob]);
 
   const reset = useCallback(() => {
     cancelledRef.current = true;

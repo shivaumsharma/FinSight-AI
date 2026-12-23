@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Source_Serif_4 } from "next/font/google";
 import Script from "next/script";
+import { DemoBanner } from "@/components/DemoNotice";
 import ServiceWorkerRegistration from "@/components/ServiceWorkerRegistration";
+import { DEMO_MODE } from "@/lib/demoMode";
 import "./globals.css";
 
 // The whole UI is built on a monospace terminal aesthetic (see
@@ -70,6 +72,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`h-full antialiased ${jetbrainsMono.variable} ${sourceSerif.variable}`} suppressHydrationWarning>
       <body className="min-h-full flex flex-col">
+        {DEMO_MODE && <DemoBanner />}
         {children}
         <ServiceWorkerRegistration />
         <Script id="theme-init" strategy="beforeInteractive">

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { FINSIGHT_API_URL, backendHeaders } from "@/lib/config";
 import { proxyFetch } from "@/lib/proxyFetch";
+import { DEMO_MODE, SAVED_REPORTS } from "@/lib/demoMode";
 import { getSessionToken } from "@/lib/session";
 
 // Proxies GET /v1/research/{job_id}/pdf -- binary passthrough, not JSON.
@@ -13,6 +14,9 @@ export async function GET(
   context: { params: Promise<{ jobId: string }> }
 ) {
   const { jobId } = await context.params;
+  if (DEMO_MODE && SAVED_REPORTS.some((r) => r.jobId === jobId)) {
+    return NextResponse.redirect(new URL(`/demo-reports/${jobId}.pdf`, request.nextUrl.origin));
+  }
   const sessionToken = await getSessionToken();
 
   const backendUrl = new URL(`${FINSIGHT_API_URL}/v1/research/${jobId}/pdf`);

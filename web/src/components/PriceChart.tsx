@@ -14,10 +14,13 @@ import {
 import ConnectionBanner from "./ConnectionBanner";
 import { ChartFrame } from "./ui";
 import { applyTickToBar, type Bar } from "@/lib/liveCandle";
+import { DEMO_MODE } from "@/lib/demoMode";
 import { useLivePrices } from "@/lib/livePrices";
 
-const RANGES = ["1mo", "3mo", "6mo", "1y", "2y", "5y", "max"] as const;
-type Range = (typeof RANGES)[number];
+const ALL_RANGES = ["1mo", "3mo", "6mo", "1y", "2y", "5y", "max"] as const;
+type Range = (typeof ALL_RANGES)[number];
+// The full history is too large to save with the demo.
+const RANGES = ALL_RANGES.filter((r) => !DEMO_MODE || r !== "max");
 const RANGE_LABELS: Record<Range, string> = {
   "1mo": "1M", "3mo": "3M", "6mo": "6M", "1y": "1Y", "2y": "2Y", "5y": "5Y", max: "MAX",
 };

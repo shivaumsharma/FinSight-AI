@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { DEMO_MODE } from "@/lib/demoMode";
 import type { NewsArticle } from "@/lib/types";
 
 // No per-article sentiment score here -- FinBERT sentiment in this app
@@ -22,7 +23,7 @@ export default function NewsTab({ ticker }: { ticker: string }) {
   }, [ticker]);
 
   if (error) {
-    return <p className="mt-4 py-6 text-center font-mono text-[11px] text-dim">Couldn&apos;t load news for this ticker.</p>;
+    return <p className="mt-4 py-6 text-center font-mono text-[11px] text-dim">{DEMO_MODE ? "No saved news for this stock in the demo." : "Couldn't load news for this ticker."}</p>;
   }
   if (!articles) {
     return (

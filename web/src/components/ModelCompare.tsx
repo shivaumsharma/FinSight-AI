@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { DEMO_MODE } from "@/lib/demoMode";
 import RatingBadge, { ratingColorClass } from "./RatingBadge";
 import type { ModelConsensus, ModelOpinion } from "@/lib/types";
 
@@ -31,6 +32,8 @@ export default function ModelCompare({ endpoint }: { endpoint: string }) {
       setState("error");
     }
   }
+
+  if (DEMO_MODE) return <p className="mt-4 font-mono text-[11px] text-dim">Model comparison is off in this demo.</p>;
 
   if (state === "idle" || state === "error") {
     return (

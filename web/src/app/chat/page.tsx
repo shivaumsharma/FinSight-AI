@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { DemoOffPage } from "@/components/DemoNotice";
 import AuthGate from "@/components/AuthGate";
 import BottomNav from "@/components/BottomNav";
 import VoiceInputButton, { MicIcon } from "@/components/VoiceInputButton";
 import { useConversationalAssistant } from "@/lib/useConversationalAssistant";
 import { sessionStatusLabel, SpeakerIcon } from "@/components/ConversationalAssistantUI";
+import { DEMO_MODE } from "@/lib/demoMode";
 import { useEffect, useRef } from "react";
 import type { ChatMessage } from "@/lib/types";
 
@@ -21,6 +23,13 @@ import type { ChatMessage } from "@/lib/types";
 // hook backs the compact widget embedded on Home, this is just the
 // full-page layout (full message thread, sticky input bar).
 export default function ChatPage() {
+  if (DEMO_MODE) {
+    return (
+      <DemoOffPage title="Chat">
+        Chat and voice need the live backend and a language model, so they are off in this demo.
+      </DemoOffPage>
+    );
+  }
   return (
     <AuthGate>
       {() => <ChatContent />}

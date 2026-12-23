@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { DEMO_MODE } from "@/lib/demoMode";
 import BacktestBadge from "./BacktestBadge";
 import ModelCompare from "./ModelCompare";
 import RatingBadge, { ratingColorClass } from "./RatingBadge";
@@ -698,7 +699,7 @@ export default function ReportView({
         EXPORT PDF
       </a>
       <ShareButton jobId={jobId} />
-      <WatchlistButton ticker={result.ticker} />
+      {!DEMO_MODE && <WatchlistButton ticker={result.ticker} />}
       <ModelCompare endpoint={`/api/research/${jobId}/model-compare`} />
     </div>
   );

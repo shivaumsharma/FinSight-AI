@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { DemoOffPage } from "@/components/DemoNotice";
+import { DEMO_MODE } from "@/lib/demoMode";
 import AuthGate from "@/components/AuthGate";
 import BottomNav from "@/components/BottomNav";
 import RealEstateGuidanceCard from "@/components/RealEstateGuidanceCard";
@@ -10,6 +12,16 @@ import { useTheme } from "@/lib/useTheme";
 import type { WatchlistItem } from "@/lib/types";
 
 export default function Profile() {
+  if (DEMO_MODE) {
+    return (
+      <DemoOffPage title="Profile">
+        Accounts are off in this demo, so there is nothing to sign in to. You can still switch the theme.
+        <div className="mt-4">
+          <ThemeRow />
+        </div>
+      </DemoOffPage>
+    );
+  }
   return (
     <AuthGate>
       {({

@@ -25,6 +25,8 @@ import HomeAssistant from "@/components/HomeAssistant";
 import VoiceAgentToggle from "@/components/VoiceAgentToggle";
 import { useConversationalAssistant } from "@/lib/useConversationalAssistant";
 import { useWakeWordListener } from "@/lib/useWakeWordListener";
+import { SavedReportDate, SavedReportPicker } from "@/components/DemoNotice";
+import { DEMO_MODE } from "@/lib/demoMode";
 
 const QUICK_TICKERS = ["AAPL", "NVDA", "TSLA", "MSFT"];
 
@@ -82,7 +84,7 @@ function greetingForHour(hour: number): string {
 function PipelinePreview() {
   return (
     <div className="mt-6 rounded-lg border border-border-subtle bg-card/60 p-5">
-      <p className="font-mono text-[10px] tracking-wide text-dim">WHAT RUNNING THIS DOES</p>
+      <p className="font-mono text-[10px] tracking-wide text-dim">{DEMO_MODE ? "HOW THE FULL VERSION BUILDS A REPORT" : "WHAT RUNNING THIS DOES"}</p>
       <div className="mt-3 flex flex-col">
         {STEPS.map((label, i) => (
           <div key={label} className="flex items-center gap-3 py-1.5">
@@ -180,13 +182,13 @@ function ResearchPage({ email, displayName }: { email: string | null; displayNam
     <div className="min-h-screen bg-bg pb-safe-20">
       <div className="mx-auto max-w-2xl px-5 py-8">
         <InstallPrompt />
-        <OnboardingTour />
+        {!DEMO_MODE && <OnboardingTour />}
 
         {/* Header */}
         <div className="flex items-center justify-between">
           <span className="font-mono text-[10px] font-bold tracking-wide text-dim">FINSIGHT</span>
           <div className="flex items-center gap-3">
-            <VoiceAgentToggle wakeWord={wakeWord} />
+            {!DEMO_MODE && <VoiceAgentToggle wakeWord={wakeWord} />}
             <button
               type="button"
               onClick={() => setShowSearch(true)}
@@ -195,7 +197,7 @@ function ResearchPage({ email, displayName }: { email: string | null; displayNam
             >
               <SearchIcon />
             </button>
-            <NotificationsPanel />
+            {!DEMO_MODE && <NotificationsPanel />}
           </div>
         </div>
 
@@ -211,12 +213,14 @@ function ResearchPage({ email, displayName }: { email: string | null; displayNam
         {!isBusy && status !== "done" && (
           <p className="mt-2 text-sm text-muted">
             An LLM planning agent that builds institutional-style equity research on demand. Not a
-            general-purpose financial chatbot — name a publicly listed company to begin.
+            general-purpose financial chatbot — {DEMO_MODE ? "open a saved report to see one." : "name a publicly listed company to begin."}
           </p>
         )}
 
+        {DEMO_MODE && status !== "done" && <SavedReportPicker onOpen={loadJob} />}
+
         {/* Search */}
-        <form
+        {!DEMO_MODE && <form
           onSubmit={(e) => {
             e.preventDefault();
             run(query);
@@ -259,7 +263,7 @@ function ResearchPage({ email, displayName }: { email: string | null; displayNam
           >
             {isBusy ? "RUNNING..." : "RUN RESEARCH AGENT"}
           </button>
-        </form>
+        </form>}
 
         {isBusy && <ResearchProgress question={query} progress={progress} />}
 
@@ -289,6 +293,7 @@ function ResearchPage({ email, displayName }: { email: string | null; displayNam
             >
               &larr; BACK TO SEARCH
             </button>
+            {DEMO_MODE && <SavedReportDate jobId={jobId} />}
             <ReportView result={result} jobId={jobId} latencySeconds={latencySeconds} />
           </>
         )}
@@ -296,12 +301,12 @@ function ResearchPage({ email, displayName }: { email: string | null; displayNam
         {/* Conversational assistant -- active the instant the app
             opens, not buried behind the separate Chat tab. Same
             hook/session-loop as the full-page /chat view. */}
-        <HomeAssistant
+        {!DEMO_MODE && <HomeAssistant
           userName={greetingName(email, displayName)}
           a={assistant}
           justInteracted={justInteracted}
           setJustInteracted={setJustInteracted}
-        />
+        />}
 
         <ScoreboardHomeCard />
 
