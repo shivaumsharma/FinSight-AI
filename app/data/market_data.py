@@ -1,3 +1,4 @@
+import math
 import os
 import time
 from datetime import date
@@ -78,7 +79,12 @@ def get_quote(ticker: str, max_age_seconds: float = _QUOTE_CACHE_TTL_SECONDS) ->
     try:
         fast_info = yf.Ticker(ticker).fast_info
         price = fast_info.last_price
-        previous_close = fast_info.previous_close
+        # The official daily close. fast_info.previous_close is the last HOURLY bar of the
+        # previous day (pre/post-market included), which gave RELIANCE.NS -0.10% on a -0.50%
+        # day. Only used when the daily bar is missing, as for some BSE (.BO) listings.
+        previous_close = fast_info.regular_market_previous_close
+        if previous_close is None or math.isnan(previous_close):
+            previous_close = fast_info.previous_close
         currency = fast_info.currency or "USD"
     except Exception as exc:
         # fast_info raises its own internal errors (e.g. KeyError deep
