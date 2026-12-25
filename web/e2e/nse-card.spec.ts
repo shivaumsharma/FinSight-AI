@@ -73,3 +73,9 @@ test("a US stock never asks NSE", async ({ page }) => {
   expect(nseRequests).toEqual([]);
   await expect(page.getByRole("region", { name: "NSE market data" })).toHaveCount(0);
 });
+
+test("a ticker containing & reaches the backend encoded once", async ({ page }) => {
+  const nseRequests = await openStock(page, "M&M.NS", json(SNAPSHOT));
+  await expect(page.getByRole("region", { name: "NSE market data" })).toBeVisible();
+  expect(new URL(nseRequests[0]).pathname).toBe("/api/stock/M%26M.NS/nse");
+});

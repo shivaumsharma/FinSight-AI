@@ -68,7 +68,7 @@ export default function NseMarketCard({ ticker }: { ticker: string }) {
             items={[
               ...(quote
                 ? [
-                    { label: "Volume Today", value: fmtCompactNumber(quote.volume) },
+                    { label: "Day Volume", value: fmtCompactNumber(quote.volume) },
                     {
                       label: "Traded Value",
                       value: quote.value_crore === null ? NA : `${symbol}${formatNumber(quote.value_crore)} Cr`,

@@ -38,7 +38,8 @@ import type { ApiErrorBody, StockOverview } from "@/lib/types";
 // unwrap it in a Client Component page.
 export default function StockDetailPage({ params }: { params: Promise<{ ticker: string }> }) {
   const { ticker } = use(params);
-  return <AuthGate>{() => <StockDetailContent ticker={ticker} />}</AuthGate>;
+  // Next.js passes the segment still URL-encoded ("M%26M.NS"), and every fetch below encodes it again.
+  return <AuthGate>{() => <StockDetailContent ticker={decodeURIComponent(ticker)} />}</AuthGate>;
 }
 
 function StockDetailContent({ ticker }: { ticker: string }) {
