@@ -64,8 +64,13 @@ variable "llm_model" {
 }
 
 variable "vapid_contact_email" {
-  type    = string
-  default = "sshivaum@gmail.com"
+  description = "Contact address sent to browser push services. No default: this repo is public."
+  type        = string
+}
+
+variable "sec_edgar_contact" {
+  description = "Name and email the SEC requires on every request, e.g. \"FinSight-AI you@example.com\". Without it US company lookup and filings fail. No default: this repo is public."
+  type        = string
 }
 
 variable "frontend_url" {
