@@ -54,6 +54,7 @@ from app.api import auth, db, errors, jobs
 from app.api.serialization import financial_df_from_json
 from app.core.company_resolver import resolve_companies, suggest_companies
 from app.data import price_hub, sarvam_client, sarvam_realtime_client, sarvam_tts_client
+from app.data.insider_trades import get_insider_trades
 from app.data.market_data import (
     TickerNotFoundError, get_corporate_actions, get_corporate_actions_history, get_quote, get_usd_conversion_rate,
 )
@@ -1590,6 +1591,13 @@ def get_stock_insights(ticker: str, current_user: str = Depends(auth.get_current
         return build_stock_insights(ticker)
     except TickerNotFoundError:
         raise errors.ticker_not_found(ticker)
+
+
+@app.get("/v1/stocks/{ticker}/insider-trades")
+def get_stock_insider_trades(ticker: str, current_user: str = Depends(auth.get_current_user)):
+    # Never raises: a ticker with no SEC insider filings, or an SEC outage,
+    # is {"available": false}, which the stock page renders as no card.
+    return get_insider_trades(ticker)
 
 
 @app.get("/v1/stocks/{ticker}/portfolio-fit")

@@ -489,6 +489,12 @@ def test_get_stock_insights_maps_bad_ticker_to_ticker_not_found(client, monkeypa
     assert resp.json()["code"] == "TICKER_NOT_FOUND"
 
 
+def test_stock_insider_trades_returns_the_snapshot_and_requires_auth(client, monkeypatch, auth_headers):
+    monkeypatch.setattr(main, "get_insider_trades", lambda ticker: {"available": False})
+    assert client.get("/v1/stocks/AAPL/insider-trades", headers=auth_headers).json() == {"available": False}
+    assert client.get("/v1/stocks/AAPL/insider-trades").status_code == 401
+
+
 def test_stock_portfolio_fit_returns_the_fit_summary(client, monkeypatch, auth_headers):
     fake = {"sector": "Technology", "current_allocation_pct": 42.0, "summary": "You're already 42% in Technology."}
     monkeypatch.setattr(main, "get_portfolio_fit_for_ticker", lambda ticker, holdings: fake)

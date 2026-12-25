@@ -774,3 +774,31 @@ export interface PortfolioSummary {
   mixed_currency: boolean;
   excluded_from_summary: boolean;
 }
+
+// GET /v1/stocks/{ticker}/insider-trades (app/data/insider_trades.py). value
+// and price are null when a filing gives its price only as a footnote.
+export interface InsiderSideTotal {
+  trades: number;
+  value: number | null;
+}
+
+export type InsiderTrades =
+  | { available: false }
+  | {
+      available: true;
+      since: string;
+      bought: InsiderSideTotal;
+      sold: InsiderSideTotal;
+      trades: {
+        date: string;
+        side: "buy" | "sell";
+        insider: string;
+        role: string | null;
+        other_filers: number;
+        shares: number;
+        price: number | null;
+        value: number | null;
+        planned: boolean;
+        filing_url: string;
+      }[];
+    };
