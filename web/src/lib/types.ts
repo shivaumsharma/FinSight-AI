@@ -467,6 +467,32 @@ export interface StockOverview {
   };
 }
 
+// GET /v1/stocks/{ticker}/nse's response shape -- NSE's own data for a
+// .NS ticker (see app/data/nse_mcp_client.py). A section NSE couldn't
+// supply is null; available is false when all of them are.
+export interface NseSnapshot {
+  available: boolean;
+  quote: {
+    price: number;
+    change: number | null;
+    change_pct: number | null;
+    change_30d_pct: number | null;
+    volume: number | null;
+    value_crore: number | null;
+    series: string | null;
+    as_of: string | null;
+  } | null;
+  volume: {
+    days: number;
+    average: number;
+    last: number;
+    last_vs_average_pct: number | null;
+    spike_days: number | null;
+    last_date: string | null;
+  } | null;
+  corporate_actions: { ex_date: string; type: string; purpose: string }[] | null;
+}
+
 export type JobStatus = "queued" | "running" | "done" | "error";
 
 // GET /v1/research/{job_id}'s real per-step progress signal, present

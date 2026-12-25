@@ -13,6 +13,7 @@ import FundamentalsCard from "@/components/FundamentalsCard";
 import GrowthMetrics from "@/components/GrowthMetrics";
 import ModelCompare from "@/components/ModelCompare";
 import NewsTab from "@/components/NewsTab";
+import NseMarketCard from "@/components/NseMarketCard";
 import PeerComparisonTable from "@/components/PeerComparisonTable";
 import PerformanceDashboard from "@/components/PerformanceDashboard";
 import PortfolioFitCard from "@/components/PortfolioFitCard";
@@ -114,6 +115,7 @@ function StockDetailContent({ ticker }: { ticker: string }) {
                       <ModelCompare endpoint={`/api/stock/${encodeURIComponent(overview.ticker)}/model-compare`} />
                     </div>
                     <PriceStatistics overview={overview} />
+                    {overview.ticker.endsWith(".NS") && <NseMarketCard key={overview.ticker} ticker={overview.ticker} />}
                     {!overview.is_crypto && (
                       <>
                         <FundamentalsCard overview={overview} />

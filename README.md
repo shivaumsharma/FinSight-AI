@@ -107,6 +107,7 @@ Every tool reads from and writes to one shared `ResearchContext` object. The pla
 | Filing sourcing | Live SEC EDGAR API (US tickers) + live NSE India corporate-announcements API (`.NS` tickers) — any ticker with coverage, not a fixed set |
 | Sentiment | FinBERT (`ProsusAI/finbert`) — scored separately for filing tone and news tone |
 | Financial data | yfinance, with in-process caching and a batched-request pattern to survive cloud-datacenter IP throttling; SEC EDGAR XBRL as an as-filed fallback for annual statements (`FUNDAMENTALS_SOURCE=auto\|yfinance\|edgar`) |
+| NSE market data | NSE India's official MCP servers (live quote delayed 1–3 minutes, volume analysis, corporate actions) on `.NS` stock pages. Display-only: NSE's terms bar commercial use and AI training, so it is kept out of LLM prompts and ratings (`NSE_MCP_ENABLED=false` turns it off) |
 | News | Finnhub company-news API, keyword-categorized by risk type |
 | Voice | Sarvam AI Speech-to-Text (`saaras:v3`), browser `MediaRecorder` + Web Audio silence detection |
 | Valuation | Custom WACC / FCFF / DCF engines, Monte Carlo simulation, Logistic Regression / XGBoost classifier |
