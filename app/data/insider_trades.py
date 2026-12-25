@@ -16,6 +16,7 @@ Display only: not fed to the rating engine or to any LLM prompt.
 import logging
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from functools import lru_cache
 from typing import Dict, List, Optional, Tuple
@@ -152,12 +153,15 @@ def _build(ticker: str) -> dict:
         in_window = in_window[:MAX_FILINGS]
         since = in_window[-1][0]  # say how far back this really goes
 
-    trades = []
-    for _, accession, document in in_window:
+    def _read(filing: Tuple[str, str, str]) -> List[dict]:
+        _, accession, document = filing
         # primaryDocument is the styled page ("xslF345X05/form4.xml"); the raw XML is the same name without the folder.
         folder = f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{accession.replace('-', '')}"
-        for trade in _fetch_trades(f"{folder}/{document.rsplit('/', 1)[-1]}", str(cik)):
-            trades.append({**trade, "filing_url": f"{folder}/{document}"})
+        trades = _fetch_trades(f"{folder}/{document.rsplit('/', 1)[-1]}", str(cik))
+        return [{**trade, "filing_url": f"{folder}/{document}"} for trade in trades]
+
+    with ThreadPoolExecutor(max_workers=5) as pool:  # _get still spaces the requests out
+        trades = [trade for filing in pool.map(_read, in_window) for trade in filing]
     trades.sort(key=lambda t: t["date"], reverse=True)
     return {
         "available": True,
