@@ -102,6 +102,39 @@ def test_usd_conversion_rate_is_none_when_the_fx_quote_fails(monkeypatch):
     assert get_usd_conversion_rate("INR") is None
 
 
+# ---------------------------------------------------------------- get_quote
+
+class _FakeFastInfo:
+    currency = "INR"
+
+    def __init__(self, last, daily_close, hourly_close):
+        self.last_price = last
+        self.regular_market_previous_close = daily_close
+        self.previous_close = hourly_close
+
+
+def _quote(monkeypatch, *prices):
+    stock = type("Stock", (), {"fast_info": _FakeFastInfo(*prices)})()
+    monkeypatch.setattr(market_data, "_quote_cache", {})
+    monkeypatch.setattr(market_data.yf, "Ticker", lambda ticker: stock)
+    return market_data.get_quote("RELIANCE.NS")
+
+
+def test_get_quote_measures_the_change_from_the_official_daily_close(monkeypatch):
+    # Yahoo's real values for RELIANCE.NS on 2026-12-24; NSE itself reported -0.5%.
+    quote = _quote(monkeypatch, 1228.8, 1235.0, 1230.0)
+    assert quote["previous_close"] == 1235.0
+    assert round(quote["change_pct"], 2) == -0.50
+
+
+def test_get_quote_falls_back_when_the_daily_close_is_missing(monkeypatch):
+    # RELIANCE.BO: Yahoo has no usable daily bar for the previous session.
+    for missing in (float("nan"), None):
+        quote = _quote(monkeypatch, 1227.8, missing, 1230.95)
+        assert quote["previous_close"] == 1230.95
+        assert round(quote["change_pct"], 2) == -0.26
+
+
 # ---------------------------------------------------------------- get_corporate_actions
 
 import pandas as pd
