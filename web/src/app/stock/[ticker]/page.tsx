@@ -15,6 +15,7 @@ import ModelCompare from "@/components/ModelCompare";
 import NewsTab from "@/components/NewsTab";
 import PeerComparisonTable from "@/components/PeerComparisonTable";
 import PerformanceDashboard from "@/components/PerformanceDashboard";
+import InsiderTradesCard from "@/components/InsiderTradesCard";
 import PortfolioFitCard from "@/components/PortfolioFitCard";
 import PriceChart from "@/components/PriceChart";
 import PriceStatistics from "@/components/PriceStatistics";
@@ -119,6 +120,8 @@ function StockDetailContent({ ticker }: { ticker: string }) {
                         <FundamentalsCard overview={overview} />
                         <FinancialPerformanceChart ticker={overview.ticker} currency={overview.currency} />
                         <GrowthMetrics ticker={overview.ticker} />
+                        {/* Form 4 is a US filing; every exchange-suffixed ticker (.NS, .BO, .L) is listed elsewhere. */}
+                        {!overview.ticker.includes(".") && <InsiderTradesCard ticker={overview.ticker} />}
                       </>
                     )}
                     <CompanyOverviewCard overview={overview} />
