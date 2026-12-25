@@ -48,6 +48,7 @@ COMPANY_INDEX_TTL_SECONDS = 7 * 24 * 3600
 # second exchange index isn't worth the added ambiguity for v1.
 NSE_INDEX_CACHE = CACHE_DIR / "nse_company_index.json"
 NSE_INDEX_TTL_SECONDS = 7 * 24 * 3600
+NSE_INDEX_RETRY_SECONDS = 10 * 60  # after a failed fetch
 NSE_EQUITY_LIST_URL = "https://archives.nseindia.com/content/equities/EQUITY_L.csv"
 
 # Companies whose common/colloquial name doesn't closely resemble
@@ -240,31 +241,45 @@ def _fetch_nse_index() -> dict:
 
 
 _nse_index = None
+_nse_retry_at = 0.0
+
+
+def _read_nse_cache() -> Optional[dict]:
+    try:
+        with open(NSE_INDEX_CACHE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        # An empty list is a failed fetch that an older version saved, not an exchange with no companies.
+        return {**data, "tickers": set(data["tickers"])} if data["tickers"] else None
+    except (OSError, ValueError, KeyError):
+        return None
 
 
 def _load_nse_index() -> dict:
-    global _nse_index
+    global _nse_index, _nse_retry_at
     if _nse_index is not None:
         return _nse_index
 
     CACHE_DIR.mkdir(exist_ok=True)
 
-    if NSE_INDEX_CACHE.exists():
-        age = time.time() - NSE_INDEX_CACHE.stat().st_mtime
-        if age < NSE_INDEX_TTL_SECONDS:
-            with open(NSE_INDEX_CACHE, "r", encoding="utf-8") as f:
-                _nse_index = json.load(f)
-                _nse_index["tickers"] = set(_nse_index["tickers"])
-                return _nse_index
+    cached = _read_nse_cache()
+    if cached and time.time() - NSE_INDEX_CACHE.stat().st_mtime < NSE_INDEX_TTL_SECONDS:
+        _nse_index = cached
+        return _nse_index
 
+    # NSE's archive endpoint is less consistently available than SEC's -- a
+    # fetch failure should degrade to the last good list, or to "no Indian
+    # companies resolved" until the next try, and never break US resolution.
+    # It is never saved: that would hide every Indian company for a week.
+    fallback = cached or {"tickers": set(), "title_to_ticker": {}}
+    if time.time() < _nse_retry_at:
+        return fallback
     try:
         data = _fetch_nse_index()
-    except (requests.RequestException, ValueError, KeyError):
-        # NSE's archive endpoint is less consistently available than
-        # SEC's -- a fetch failure here should degrade to "no Indian
-        # companies resolved this run", not break US resolution, which
-        # doesn't depend on this index at all.
-        data = {"tickers": [], "title_to_ticker": {}}
+        if not data["tickers"]:
+            raise ValueError("empty NSE equity list")
+    except (requests.RequestException, ValueError, KeyError, IndexError):
+        _nse_retry_at = time.time() + NSE_INDEX_RETRY_SECONDS
+        return fallback
 
     with open(NSE_INDEX_CACHE, "w", encoding="utf-8") as f:
         json.dump(data, f)
