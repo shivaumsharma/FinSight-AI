@@ -13,6 +13,7 @@ import FundamentalsCard from "@/components/FundamentalsCard";
 import GrowthMetrics from "@/components/GrowthMetrics";
 import ModelCompare from "@/components/ModelCompare";
 import NewsTab from "@/components/NewsTab";
+import NseMarketCard from "@/components/NseMarketCard";
 import PeerComparisonTable from "@/components/PeerComparisonTable";
 import PerformanceDashboard from "@/components/PerformanceDashboard";
 import InsiderTradesCard from "@/components/InsiderTradesCard";
@@ -38,7 +39,8 @@ import type { ApiErrorBody, StockOverview } from "@/lib/types";
 // unwrap it in a Client Component page.
 export default function StockDetailPage({ params }: { params: Promise<{ ticker: string }> }) {
   const { ticker } = use(params);
-  return <AuthGate>{() => <StockDetailContent ticker={ticker} />}</AuthGate>;
+  // Next.js passes the segment still URL-encoded ("M%26M.NS"), and every fetch below encodes it again.
+  return <AuthGate>{() => <StockDetailContent ticker={decodeURIComponent(ticker)} />}</AuthGate>;
 }
 
 function StockDetailContent({ ticker }: { ticker: string }) {
@@ -115,6 +117,7 @@ function StockDetailContent({ ticker }: { ticker: string }) {
                       <ModelCompare endpoint={`/api/stock/${encodeURIComponent(overview.ticker)}/model-compare`} />
                     </div>
                     <PriceStatistics overview={overview} />
+                    {overview.ticker.endsWith(".NS") && <NseMarketCard key={overview.ticker} ticker={overview.ticker} />}
                     {!overview.is_crypto && (
                       <>
                         <FundamentalsCard overview={overview} />

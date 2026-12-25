@@ -64,6 +64,7 @@ from app.reasoning.peer_comparison import build_peer_comparison
 from app.reasoning.similar_stocks import find_similar_stocks
 from app.reasoning.stock_score import build_stock_insights
 from app.data.stock_overview import get_stock_overview
+from app.data.nse_mcp_client import get_nse_snapshot
 from app.reasoning.backtest_stats import get_backtest_accuracy_summary
 from app.reasoning.call_tracker import check_matured_checkpoints, get_scoreboard
 from app.reasoning.market_movers import get_top_movers
@@ -1683,6 +1684,13 @@ def get_stock_events(ticker: str, current_user: str = Depends(auth.get_current_u
         # ticker returns -- the Events tab already renders that as "No
         # corporate action history available", not an error.
         return {"next_earnings_date": None, "next_ex_dividend_date": None, "dividends": [], "splits": []}
+
+
+@app.get("/v1/stocks/{ticker}/nse")
+def get_stock_nse(ticker: str, current_user: str = Depends(auth.get_current_user)):
+    # Never raises: a non-NSE ticker or an NSE outage is {"available": false},
+    # which the stock page renders as no card at all.
+    return get_nse_snapshot(ticker)
 
 
 @app.get("/v1/stocks/{ticker}/similar")

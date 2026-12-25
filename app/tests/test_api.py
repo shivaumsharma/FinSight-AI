@@ -283,6 +283,14 @@ def test_get_stock_overview_returns_the_full_shape(client, monkeypatch, auth_hea
     assert resp.json() == fake_overview
 
 
+def test_get_stock_nse_returns_the_snapshot_and_requires_auth(client, monkeypatch, auth_headers):
+    monkeypatch.setattr(main, "get_nse_snapshot", lambda ticker: {"available": True, "for": ticker})
+    resp = client.get("/v1/stocks/M%26M.NS/nse", headers=auth_headers)
+    assert resp.status_code == 200
+    assert resp.json() == {"available": True, "for": "M&M.NS"}
+    assert client.get("/v1/stocks/M%26M.NS/nse").status_code == 401
+
+
 def test_get_stock_overview_requires_auth(client, monkeypatch):
     monkeypatch.setattr(main, "get_stock_overview", lambda ticker: {})
     resp = client.get("/v1/stocks/AAPL/overview")
