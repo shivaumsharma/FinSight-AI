@@ -1,6 +1,7 @@
 import math
 import os
 import time
+from typing import Optional
 from datetime import date
 
 import yfinance as yf
@@ -58,6 +59,14 @@ _quote_cache: dict = {}
 _QUOTE_CACHE_TTL_SECONDS = 45
 
 
+def _quoted_previous_close(stock) -> Optional[float]:
+    """The official previous close from Yahoo's quote, which has it even when the daily bar is missing."""
+    try:
+        return stock.info.get("regularMarketPreviousClose")
+    except Exception:
+        return None
+
+
 def get_quote(ticker: str, max_age_seconds: float = _QUOTE_CACHE_TTL_SECONDS) -> dict:
     """Cheap current-price lookup for the Watchlist -- {"price",
     "change_pct", "previous_close", "currency"}. previous_close is
@@ -77,14 +86,16 @@ def get_quote(ticker: str, max_age_seconds: float = _QUOTE_CACHE_TTL_SECONDS) ->
         return cached[1]
 
     try:
-        fast_info = yf.Ticker(ticker).fast_info
+        stock = yf.Ticker(ticker)
+        fast_info = stock.fast_info
         price = fast_info.last_price
         # The official daily close. fast_info.previous_close is the last HOURLY bar of the
         # previous day (pre/post-market included), which gave RELIANCE.NS -0.10% on a -0.50%
-        # day. Only used when the daily bar is missing, as for some BSE (.BO) listings.
+        # day. Only the last resort when the daily bar is missing, as for some BSE (.BO) listings
+        # and, for a while on 2026-12-23, US stocks.
         previous_close = fast_info.regular_market_previous_close
         if previous_close is None or math.isnan(previous_close):
-            previous_close = fast_info.previous_close
+            previous_close = _quoted_previous_close(stock) or fast_info.previous_close
         currency = fast_info.currency or "USD"
     except Exception as exc:
         # fast_info raises its own internal errors (e.g. KeyError deep
