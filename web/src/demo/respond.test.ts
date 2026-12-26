@@ -57,6 +57,23 @@ it("shows the NSE card with sample numbers only", async () => {
   }
 });
 
+it("shows the same daily change for a stock everywhere, worked out from its previous close", async () => {
+  type Row = { ticker: string; change_pct: number; today_pnl?: number; quantity?: number; price: number };
+  const watchlist: Row[] = (await get("/v1/watchlist")).body.items;
+  const holdings: Row[] = (await get("/v1/portfolio")).body.holdings;
+  const screener: Row[] = (await get("/v1/market/screener?limit=500")).body.results;
+  for (const t of ["AAPL", "MSFT", "NVDA", "TSLA", "RELIANCE.NS", "BAJFINANCE.NS"]) {
+    const { price, previous_close, change_pct } = (await get(`/v1/stocks/${t}/overview`)).body;
+    expect(change_pct, t).toBeCloseTo((price / previous_close - 1) * 100, 3);
+    for (const row of [...watchlist, ...holdings].filter((r) => r.ticker === t)) expect(row.change_pct, t).toBe(change_pct);
+    // The screener was saved moments apart from the rest.
+    const listed = screener.find((r) => r.ticker === t)!;
+    expect(Math.abs(listed.change_pct - change_pct), t).toBeLessThan(0.1);
+    const held = holdings.find((r) => r.ticker === t);
+    if (held) expect(held.today_pnl, t).toBeCloseTo(held.quantity! * (price - previous_close), 2);
+  }
+});
+
 it("filters, sorts and limits the screener", async () => {
   const { body } = await get("/v1/market/screener?pe_max=20&sort_by=pe_ratio&sort_desc=false&limit=5");
   const pes = body.results.map((r: { pe_ratio: number }) => r.pe_ratio);
