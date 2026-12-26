@@ -74,6 +74,17 @@ it("shows the same daily change for a stock everywhere, worked out from its prev
   }
 });
 
+it("has the previous day on every chart, matching the stock page's previous close", async () => {
+  for (const t of ["AAPL", "MSFT", "NVDA", "TSLA", "RELIANCE.NS", "BAJFINANCE.NS"]) {
+    const { previous_close } = (await get(`/v1/stocks/${t}/overview`)).body;
+    for (const r of ["1mo", "3mo", "6mo", "1y", "2y", "5y"]) {
+      const day = (await get(`/v1/stocks/${t}/technicals?range=${r}`)).body.price_history.at(-2);
+      expect(day.date, `${t} ${r}`).toBe("2026-12-22");
+      expect(day.close, `${t} ${r}`).toBeCloseTo(previous_close, 1);
+    }
+  }
+});
+
 it("filters, sorts and limits the screener", async () => {
   const { body } = await get("/v1/market/screener?pe_max=20&sort_by=pe_ratio&sort_desc=false&limit=5");
   const pes = body.results.map((r: { pe_ratio: number }) => r.pe_ratio);

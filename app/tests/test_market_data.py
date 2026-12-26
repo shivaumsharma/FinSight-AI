@@ -113,8 +113,8 @@ class _FakeFastInfo:
         self.previous_close = hourly_close
 
 
-def _quote(monkeypatch, *prices):
-    stock = type("Stock", (), {"fast_info": _FakeFastInfo(*prices)})()
+def _quote(monkeypatch, *prices, info=None):
+    stock = type("Stock", (), {"fast_info": _FakeFastInfo(*prices), "info": info or {}})()
     monkeypatch.setattr(market_data, "_quote_cache", {})
     monkeypatch.setattr(market_data.yf, "Ticker", lambda ticker: stock)
     return market_data.get_quote("RELIANCE.NS")
@@ -127,8 +127,28 @@ def test_get_quote_measures_the_change_from_the_official_daily_close(monkeypatch
     assert round(quote["change_pct"], 2) == -0.50
 
 
-def test_get_quote_falls_back_when_the_daily_close_is_missing(monkeypatch):
-    # RELIANCE.BO: Yahoo has no usable daily bar for the previous session.
+def test_get_quote_uses_the_quoted_close_when_the_daily_close_is_missing(monkeypatch):
+    # NVDA on 2026-12-23, when Yahoo had no daily bar for the 22nd.
+    for missing in (float("nan"), None):
+        quote = _quote(monkeypatch, 136.195, missing, 135.9, info={"regularMarketPreviousClose": 134.93})
+        assert quote["previous_close"] == 134.93
+        assert round(quote["change_pct"], 2) == 0.94
+
+
+def test_get_quote_survives_a_failed_quote_lookup(monkeypatch):
+    class Stock:
+        fast_info = _FakeFastInfo(1227.8, float("nan"), 1230.95)
+
+        @property
+        def info(self):
+            raise RuntimeError("rate limited")
+
+    monkeypatch.setattr(market_data, "_quote_cache", {})
+    monkeypatch.setattr(market_data.yf, "Ticker", lambda ticker: Stock())
+    assert market_data.get_quote("RELIANCE.BO")["previous_close"] == 1230.95
+
+
+def test_get_quote_falls_back_to_the_hourly_close_last(monkeypatch):
     for missing in (float("nan"), None):
         quote = _quote(monkeypatch, 1227.8, missing, 1230.95)
         assert quote["previous_close"] == 1230.95
