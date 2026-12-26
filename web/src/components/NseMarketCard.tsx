@@ -48,7 +48,10 @@ export default function NseMarketCard({ ticker }: { ticker: string }) {
 
   return (
     <section className="mt-4" aria-label="NSE market data">
-      <p className="mb-2 font-mono text-[10px] tracking-wide text-dim">NSE MARKET DATA</p>
+      <p className="mb-2 font-mono text-[10px] tracking-wide text-dim">
+        NSE MARKET DATA
+        {data.sample && <span className="ml-2 font-bold text-warn">SAMPLE DATA</span>}
+      </p>
       <div className="flex flex-col gap-4 rounded-lg border border-border bg-card px-3.5 py-3">
         {quote && (
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 font-mono">
@@ -102,8 +105,9 @@ export default function NseMarketCard({ ticker }: { ticker: string }) {
         )}
 
         <p className="text-[10px] text-dim">
-          Source: NSE India. Quotes run 1-3 minutes behind the exchange. For information and education only, not
-          investment advice.
+          {data.sample
+            ? "Made-up numbers that show how this card looks. They are not NSE data and say nothing about this stock."
+            : "Source: NSE India. Quotes run 1-3 minutes behind the exchange. For information and education only, not investment advice."}
         </p>
       </div>
     </section>

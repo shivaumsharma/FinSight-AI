@@ -51,3 +51,11 @@ it.each([
   const { container } = render(<NseMarketCard ticker="RELIANCE.NS" />);
   await waitFor(() => expect(container).toBeEmptyDOMElement());
 });
+
+it("labels made-up demo numbers and doesn't credit them to NSE", async () => {
+  reply(200, { ...SNAPSHOT, sample: true });
+  render(<NseMarketCard ticker="RELIANCE.NS" />);
+  expect(await screen.findByText("SAMPLE DATA")).toBeInTheDocument();
+  expect(screen.getByText(/They are not NSE data/)).toBeInTheDocument();
+  expect(screen.queryByText(/Source: NSE India/)).not.toBeInTheDocument();
+});

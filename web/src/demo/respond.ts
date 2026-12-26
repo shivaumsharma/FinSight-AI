@@ -1,5 +1,5 @@
 import { SAVED_REPORTS, findSavedReport } from "@/lib/demoMode";
-import type { CompanySuggestion, ScreenerRow } from "@/lib/types";
+import type { CompanySuggestion, NseSnapshot, ScreenerRow } from "@/lib/types";
 import { demoWhatIf } from "./whatIf";
 import snapshotJson from "./data/snapshot.json";
 
@@ -24,6 +24,17 @@ const DEMO_USER = {
   investment_horizon: null,
   interested_in_crypto: false,
   interested_in_real_estate: false,
+};
+
+// NSE's terms don't allow republishing its data, so the demo shows its card with made-up round numbers, labelled as such.
+const NSE_SAMPLE: NseSnapshot = {
+  available: true,
+  sample: true,
+  quote: {
+    price: 1000, change: 10, change_pct: 1, change_30d_pct: 5, volume: 10_000_000, value_crore: 1000, series: "EQ", as_of: null,
+  },
+  volume: { days: 30, average: 8_000_000, last: 10_000_000, last_vs_average_pct: 25, spike_days: 2, last_date: null },
+  corporate_actions: [{ ex_date: "2026-01-01", type: "DIVIDEND", purpose: "Example dividend - Rs 10 Per Share" }],
 };
 
 function json(body: unknown, status = 200): Response {
@@ -125,6 +136,8 @@ export async function demoResponse(input: string, init?: RequestInit): Promise<R
     const movers = snapshot[path] as { gainers: unknown[]; losers: unknown[] };
     return json({ gainers: movers.gainers.slice(0, limit), losers: movers.losers.slice(0, limit) });
   }
+
+  if (/^\/v1\/stocks\/[^/]+\.NS\/nse$/.test(path)) return json(NSE_SAMPLE);
 
   if (path.endsWith("/technicals")) {
     const charts = (await import("./data/charts.json")).default as Record<string, unknown>;
