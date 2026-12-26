@@ -472,6 +472,8 @@ export interface StockOverview {
 // supply is null; available is false when all of them are.
 export interface NseSnapshot {
   available: boolean;
+  // Set only by the public demo, whose numbers for this card are made up (see demo/respond.ts).
+  sample?: boolean;
   quote: {
     price: number;
     change: number | null;

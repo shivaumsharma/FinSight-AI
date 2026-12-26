@@ -51,6 +51,12 @@ it("serves every stock page section it links to", async () => {
   }
 });
 
+it("shows the NSE card with sample numbers only", async () => {
+  for (const t of ["RELIANCE.NS", "BAJFINANCE.NS"]) {
+    expect((await get(`/v1/stocks/${t}/nse`)).body).toMatchObject({ available: true, sample: true });
+  }
+});
+
 it("filters, sorts and limits the screener", async () => {
   const { body } = await get("/v1/market/screener?pe_max=20&sort_by=pe_ratio&sort_desc=false&limit=5");
   const pes = body.results.map((r: { pe_ratio: number }) => r.pe_ratio);
