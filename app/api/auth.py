@@ -69,7 +69,7 @@ else:
     _vapid = Vapid()
     _vapid.generate_keys()
 
-VAPID_CONTACT_EMAIL = os.environ.get("VAPID_CONTACT_EMAIL", "sshivaum@gmail.com")
+VAPID_CONTACT_EMAIL = os.environ.get("VAPID_CONTACT_EMAIL") or "unset@example.com"
 
 
 def _vapid_public_key_b64url() -> str:

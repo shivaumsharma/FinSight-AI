@@ -7,3 +7,6 @@ api_key           = "paste-a-strong-random-value" # gates this deployment; must 
 vapid_private_key = "paste-the-EXISTING-vapid-private-key-here" # reuse the current one or every existing push subscription breaks
 pdf_share_secret  = "paste-the-EXISTING-pdf-share-secret-here"  # reuse the current one or every existing share link breaks
 sarvam_api_key    = "" # optional -- leave blank if you don't have one, voice features just degrade gracefully
+
+vapid_contact_email = "you@example.com"
+sec_edgar_contact   = "FinSight-AI you@example.com" # the SEC blocks requests without a real contact

@@ -193,6 +193,12 @@ resource "aws_elastic_beanstalk_environment" "backend" {
 
   setting {
     namespace = "aws:elasticbeanstalk:application:environment"
+    name      = "SEC_EDGAR_CONTACT"
+    value     = var.sec_edgar_contact
+  }
+
+  setting {
+    namespace = "aws:elasticbeanstalk:application:environment"
     name      = "ALLOWED_ORIGINS"
     value     = var.frontend_url
   }

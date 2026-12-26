@@ -18,11 +18,12 @@ second lookup against that filing's own document index.
 
 SEC requires a descriptive User-Agent identifying the requester on
 every request (see https://www.sec.gov/os/webmaster-faq#developers) --
-requests without one get blocked. Set SEC_EDGAR_CONTACT to override
-the default used here.
+requests without a contact address get blocked. Set it in
+SEC_EDGAR_CONTACT; there is no default, because this repo is public.
 """
 
 import json
+import logging
 import os
 import re
 import time
@@ -38,8 +39,12 @@ CACHE_DIR = DATA_DIR / "filings_cache"
 TICKER_MAP_CACHE = CACHE_DIR / "ticker_cik_map.json"
 TICKER_MAP_TTL_SECONDS = 7 * 24 * 3600  # SEC's ticker list changes rarely; refresh weekly
 
-CONTACT = os.environ.get("SEC_EDGAR_CONTACT", "FinSight-AI research-tool sshivaum@gmail.com")
-HEADERS = {"User-Agent": CONTACT}
+logger = logging.getLogger(__name__)
+
+CONTACT = os.environ.get("SEC_EDGAR_CONTACT", "").strip()
+if not CONTACT:
+    logger.warning("SEC_EDGAR_CONTACT is not set: the SEC will refuse requests, so US company lookup and filings won't work.")
+HEADERS = {"User-Agent": CONTACT or "FinSight-AI"}
 
 # Text after any of these markers in an 8-K exhibit is legal
 # boilerplate or raw financial-statement tables, not the narrative

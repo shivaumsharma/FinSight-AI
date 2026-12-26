@@ -198,7 +198,7 @@ Autonomous_Financial_Research_Agent/
 git clone https://github.com/shivaumsharma/FinSight-AI.git
 cd FinSight-AI
 pip install -r requirements.txt
-cp .env.example .env  # fill in FINNHUB_API_KEY and, for the default hosted LLM, LLM_BASE_URL/LLM_API_KEY/LLM_MODEL
+cp .env.example .env  # fill in FINNHUB_API_KEY, SEC_EDGAR_CONTACT and, for the default hosted LLM, LLM_BASE_URL/LLM_API_KEY/LLM_MODEL
 ```
 The LLM defaults to a hosted, OpenAI-compatible chat API (`LLM_PROVIDER=hosted`). Set `LLM_PROVIDER=local` to run entirely on-box with no external LLM API key, via Qwen2.5-1.5B served locally through `llama.cpp`. First run downloads FinBERT and the embedding model (and Qwen2.5-1.5B, if running local) from Hugging Face; subsequent runs reuse the cached weights.
 
