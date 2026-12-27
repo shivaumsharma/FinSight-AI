@@ -26,7 +26,6 @@ be a five-minute bug the first time two threads touch it at once.
 """
 
 import json
-import os
 import secrets
 import sqlite3
 import time
@@ -636,36 +635,31 @@ def count_all_jobs(user_id: str) -> int:
     return row[0]
 
 
+# Every table holding rows that belong to one user. test_account_deletion.py fails if a table with a
+# user_id column is missing here. "users" is last so the account row outlives everything that points at it.
+_USER_TABLES = (
+    "jobs", "watchlist", "push_subscriptions", "sessions", "waitlist", "portfolio_holdings", "orders",
+    "pending_orders", "chat_messages", "rating_alerts_seen", "price_alerts", "ticker_resolution_attempts", "users",
+)
+
+
 def delete_user_account(user_id: str) -> None:
-    """Permanently removes this user and everything scoped to them --
-    every OTHER session (not just the one making this request), every
-    job, every watchlist item, every push subscription, the user row
-    itself, AND every PDF report (REPORTS_DIR/{job_id}.pdf) this
-    user's jobs ever generated -- jobs.py writes one per completed job
-    (see its own REPORTS_DIR usage), and deleting only the `jobs` row
-    would leave that file behind forever with nothing left pointing at
-    it. The DB rows are all removed in one connection/transaction
-    (_connect() commits once at the end) so a mid-delete crash can't
-    leave the account in a half-deleted state -- either all of it is
-    gone or none of it is; the PDF files are removed afterward, using
-    the job_ids captured before the `jobs` rows were deleted.
-    Irreversible; main.py's DELETE /v1/auth/me requires a fresh
-    password confirmation before ever calling this."""
+    """Permanently removes this user's rows from every table in _USER_TABLES and their PDF reports.
+
+    The rows go in one transaction, so a crash part-way leaves all of them or none. The PDFs go afterwards, using
+    the job ids read before the jobs rows were deleted; jobs.py removes the PDF of a report still running at the time.
+    Irreversible; main.py's DELETE /v1/auth/me requires a fresh password confirmation before ever calling this.
+
+    Not covered: DATA_DIR/llm_logs and DATA_DIR/logs keep prompt and question text without a user id, so one
+    user's lines cannot be picked out.
+    """
     with _connect() as conn:
-        job_ids = [
-            row[0] for row in
-            conn.execute("SELECT job_id FROM jobs WHERE user_id=?", (user_id,)).fetchall()
-        ]
-        conn.execute("DELETE FROM jobs WHERE user_id=?", (user_id,))
-        conn.execute("DELETE FROM watchlist WHERE user_id=?", (user_id,))
-        conn.execute("DELETE FROM push_subscriptions WHERE user_id=?", (user_id,))
-        conn.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
-        conn.execute("DELETE FROM users WHERE user_id=?", (user_id,))
+        job_ids = [row[0] for row in conn.execute("SELECT job_id FROM jobs WHERE user_id=?", (user_id,))]
+        for table in _USER_TABLES:
+            conn.execute(f"DELETE FROM {table} WHERE user_id=?", (user_id,))
 
     for job_id in job_ids:
-        pdf_path = REPORTS_DIR / f"{job_id}.pdf"
-        if pdf_path.exists():
-            os.remove(pdf_path)
+        (REPORTS_DIR / f"{job_id}.pdf").unlink(missing_ok=True)
 
 
 # ---------------------------------------------------------------- push subscriptions
