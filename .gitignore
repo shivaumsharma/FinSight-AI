@@ -82,6 +82,10 @@ scripts/grpo_output*/
 # grpo_output*/ above, just the rejection-sampling SFT sibling run.
 scripts/sft_output*/
 
+# Run folders from scripts/run_grpo_free.sh and the raw Yahoo data behind scripts/rlvr_data/.
+scripts/grpo_runs/
+scripts/rlvr_raw_cache/
+
 # scripts/build_rlvr_dataset.py's output -- regenerable (network calls
 # to yfinance + real point-in-time reconstruction, not hand-authored),
 # and a genuinely bad build has happened before (a transient NaN
