@@ -45,6 +45,16 @@ bash scripts/run_grpo_free.sh serve      # vLLM: accuracy, latency and throughpu
 python scripts/summarize_grpo_runs.py scripts/grpo_runs --base scripts/grpo_runs/base_heldout_large.json --plot docs/grpo_rollouts.png
 ```
 
+On Kaggle, from this machine (needs `kaggle auth login` once):
+
+```bash
+python scripts/kaggle_runs.py upload USER
+python scripts/kaggle_runs.py start USER check
+python scripts/kaggle_runs.py fetch USER check
+```
+
+The dataset and notebooks it makes are private, and a session ends by itself when its job is done.
+
 Finished runs are skipped, so a session that ends early can be continued. These vLLM and DeepSpeed steps need Linux and have not been run yet; start with `check`.
 
 ## Rules for reading the result

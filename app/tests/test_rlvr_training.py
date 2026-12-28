@@ -14,6 +14,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
 import evaluate_served_model
+import kaggle_runs
 import summarize_grpo_runs
 import train_grpo
 from app.training import rlvr_metrics as metrics
@@ -234,6 +235,14 @@ def test_scaling_table_and_rollout_points(tmp_path):
     runs = summarize_grpo_runs.load_runs(tmp_path)
     assert "| 2 | 1,600 | 1.60x | 80% | 7 | 90% |" in summarize_grpo_runs.scaling_table(runs)
     assert summarize_grpo_runs.rollout_points(runs, "heldout_large") == {16: [(1.0, 1.0, 0.3)]}
+
+
+def test_kaggle_job_is_private_and_valid_python():
+    meta, script = kaggle_runs.job("me", "seed1", ["rollouts"], {"SEEDS": "1"}, after=["check"])
+    assert meta["is_private"] == "true" and meta["machine_shape"] == "NvidiaTeslaT4"
+    assert meta["kernel_sources"] == ["me/finsight-grpo-check"]
+    compile(script, "job.py", "exec")
+    assert "STAGES, ENV = ['rollouts'], {'SEEDS': '1'}" in script
 
 
 # --- tracking and training, with the real trainer ---
