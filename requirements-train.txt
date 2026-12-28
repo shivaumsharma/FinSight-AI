@@ -17,11 +17,17 @@
 # 2-step smoke test on a tiny model.
 
 torch
-transformers>=4.46
+transformers>=4.56
 accelerate
 datasets
-trl>=0.12
+trl>=1.9
 peft
 bitsandbytes
 sentencepiece
 huggingface_hub
+mlflow
+matplotlib
+
+# Multi-GPU and fast rollouts, Linux only. vLLM range is what trl 1.20 supports.
+deepspeed; sys_platform == "linux"
+vllm>=0.23,<0.36; sys_platform == "linux"

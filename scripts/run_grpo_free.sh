@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# The GRPO runs for a free 2-GPU machine (Kaggle, 2 x T4). Finished runs are skipped, so it can be restarted.
+#   bash scripts/run_grpo_free.sh check|scaling|rollouts|serve
+# On a bigger machine set GPUS="1 2 4" and MODEL=Qwen/Qwen2.5-7B-Instruct.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+MODEL=${MODEL:-Qwen/Qwen2.5-1.5B-Instruct}
+GPUS=${GPUS:-"1 2"}
+SEEDS=${SEEDS:-"0 1 2"}
+ROLLOUTS=${ROLLOUTS:-"2 8 16 32"}
+RUNS=${RUNS:-scripts/grpo_runs}
+MICRO=${MICRO:-8}
+MOST=${GPUS##* }
+
+train() {  # name gpus rollouts seed [extra flags]
+  local name=$1 gpus=$2 rollouts=$3 seed=$4; shift 4
+  [ -f "$RUNS/$name/rollout_summary.json" ] && { echo "skip $name"; return; }
+  echo "== $name"
+  CUDA_VISIBLE_DEVICES=$(seq -s, 0 $((gpus - 1))) torchrun --nproc_per_node="$gpus" scripts/train_grpo.py \
+    --model "$MODEL" --run-name "$name" --output-dir "$RUNS/$name" --num-generations "$rollouts" --seed "$seed" \
+    --prompts-per-step 8 --per-device-train-batch-size "$MICRO" --vllm --gradient-checkpointing \
+    --deepspeed scripts/ds_zero3.json "$@"
+}
+
+serve_and_score() {
+  local adapters=() run
+  for run in "$RUNS"/rollouts_*; do
+    [ -f "$run/adapter_config.json" ] && adapters+=("$(basename "$run")=$run")
+  done
+  vllm serve "$MODEL" --port 8000 --max-model-len 2048 --enable-lora --max-lora-rank 16 \
+    ${adapters:+--lora-modules "${adapters[@]}"} > "$RUNS/vllm.log" 2>&1 &
+  local server=$!
+  trap "kill $server 2>/dev/null || true" EXIT
+  for _ in $(seq 120); do
+    curl -sf localhost:8000/health > /dev/null && break
+    kill -0 $server 2>/dev/null || { tail -30 "$RUNS/vllm.log"; exit 1; }
+    sleep 5
+  done
+  local set levels
+  for set in val heldout_large heldout_117; do
+    levels="32"; [ "$set" = heldout_117 ] && levels="32 8 1"  # latency is measured on the small set only
+    python scripts/evaluate_served_model.py --model "$MODEL" --dataset "scripts/rlvr_data/$set.jsonl" \
+      --out "$RUNS/base_$set.json" --concurrency $levels > /dev/null
+    for run in "${adapters[@]}"; do
+      python scripts/evaluate_served_model.py --model "${run%%=*}" --dataset "scripts/rlvr_data/$set.jsonl" \
+        --out "${run#*=}/eval_$set.json" --baseline "$RUNS/base_$set.json" --concurrency $levels > /dev/null
+    done
+  done
+}
+
+case "${1:-}" in
+  check)    train check "$MOST" 4 0 --max-steps 2 ;;
+  scaling)  for g in $GPUS; do train "scale_${g}gpu" "$g" 16 0 --max-steps 12; done ;;
+  rollouts) for s in $SEEDS; do for n in $ROLLOUTS; do train "rollouts_${n}_s$s" "$MOST" "$n" "$s"; done; done ;;
+  serve)    serve_and_score ;;
+  *) echo "usage: $0 check|scaling|rollouts|serve"; exit 1 ;;
+esac

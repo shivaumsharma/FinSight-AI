@@ -19,38 +19,36 @@ project's existing three-tier requirements split).
 
 Usage
 -----
-Real run (needs a GPU for a 7B model in practice):
-    python scripts/train_grpo.py --dataset scripts/rlvr_dataset_train.jsonl
+One GPU, vLLM rollouts:
+    python scripts/train_grpo.py --vllm --gradient-checkpointing --num-generations 16 --prompts-per-step 4 \\
+        --per-device-train-batch-size 8
 
-CPU wiring smoke test (see project plan doc's verification step 3 --
-confirms dataset -> generation -> parse -> reward -> GRPO loss runs
-end to end, before spending any GPU-rental money):
-    python scripts/train_grpo.py --model Qwen/Qwen2.5-0.5B-Instruct \\
-        --dataset scripts/rlvr_dataset_train.jsonl \\
-        --max-steps 2 --num-generations 2
+Several GPUs (the global batch stays the same, so runs are comparable):
+    torchrun --nproc_per_node=2 scripts/train_grpo.py --deepspeed scripts/ds_zero3.json ... same flags ...
+
+CPU wiring check:
+    python scripts/train_grpo.py --model Qwen/Qwen2.5-0.5B-Instruct --max-steps 2 --num-generations 2
+
+Every run folder gets metrics.jsonl, summary.json, rollouts_rank*.jsonl and rollout_summary.json; the same
+metrics go to MLflow while the run is going. scripts/run_grpo_free.sh holds the exact runs for free GPUs.
 """
 
 import argparse
+import json
 import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.training.rlvr_reward import grpo_reward_fn
+from app.training.rlvr_split import balance_labels
+from app.training.rollout_log import LoggedReward, as_chat, summarize_rollouts
 
 DEFAULT_MODEL = "Qwen/Qwen2.5-7B-Instruct"  # see project plan doc's "Model choice" section for why 7B, not 1.5B
-DEFAULT_DATASET = str(Path(__file__).resolve().parent / "rlvr_dataset_train.jsonl")
+DEFAULT_DATASET = str(Path(__file__).resolve().parent / "rlvr_data" / "train.jsonl")
 DEFAULT_OUTPUT_DIR = str(Path(__file__).resolve().parent / "grpo_output")
 
-# Same local MLflow store scripts/train_ml_classifier.py already writes
-# to -- one shared experiment-tracking store for the whole project,
-# "finsight-rlvr-grpo" as its own experiment within it so it doesn't mix
-# with the valuation classifier's runs. Set via env vars (not
-# mlflow.set_tracking_uri() in-process) because report_to=["mlflow"]
-# below hands logging to transformers' own MLflowCallback, which reads
-# its target from these same env vars rather than any config passed
-# into GRPOConfig directly.
+# The project's one local MLflow store, shared with scripts/train_ml_classifier.py.
 _MLRUNS_DIR = Path(__file__).resolve().parent.parent / "mlruns"
 _MLRUNS_DIR.mkdir(exist_ok=True)
 os.environ.setdefault("MLFLOW_TRACKING_URI", f"sqlite:///{_MLRUNS_DIR / 'mlflow.db'}")
@@ -62,7 +60,7 @@ os.environ.setdefault("MLFLOW_EXPERIMENT_NAME", "finsight-rlvr-grpo")
 LORA_TARGET_MODULES = ["q_proj", "k_proj", "v_proj", "o_proj"]
 
 
-def _parse_args():
+def _parse_args(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--model", default=DEFAULT_MODEL, help=f"Base model (default: {DEFAULT_MODEL})")
     p.add_argument("--dataset", default=DEFAULT_DATASET, help="Path to a JSONL dataset with a 'prompt' column")
@@ -72,12 +70,7 @@ def _parse_args():
     p.add_argument("--max-steps", type=int, default=-1, help="Cap total training steps (-1 = no cap); set low for a smoke test")
     p.add_argument(
         "--per-device-train-batch-size", type=int, default=None,
-        help=(
-            "Defaults to --num-generations if not set -- trl's GRPOConfig requires the effective "
-            "generation batch (per_device_train_batch_size * steps_per_generation) to be evenly "
-            "divisible by num_generations; matching the two by default sidesteps that constraint "
-            "for the common case. Override only if you also know what steps_per_generation you need."
-        ),
+        help="Rollouts per forward pass on each GPU; lower it if memory runs out. Changes speed, not the result",
     )
     p.add_argument("--learning-rate", type=float, default=1e-5)
     p.add_argument("--max-completion-length", type=int, default=256)
@@ -103,7 +96,53 @@ def _parse_args():
             "just fit the smoke test without this)."
         ),
     )
-    return p.parse_args()
+    p.add_argument("--prompts-per-step", type=int, default=1, help="Prompts per optimizer step, over all GPUs together")
+    p.add_argument("--vllm", action="store_true", help="Generate rollouts with vLLM on the training GPUs (Linux only)")
+    p.add_argument("--vllm-memory", type=float, default=0.3, help="Share of each GPU's memory given to vLLM")
+    p.add_argument("--deepspeed", help="DeepSpeed config, e.g. scripts/ds_zero3.json; start with torchrun")
+    p.add_argument("--temperature", type=float, default=1.0, help="Rollout temperature; higher means more disagreement to learn from")
+    p.add_argument("--beta", type=float, default=0.01, help="KL penalty weight. KL is only logged when this is above 0")
+    p.add_argument("--no-balance", action="store_true", help="Keep the market's Buy-heavy label mix instead of equal Buy and Sell")
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--run-name")
+    p.add_argument("--price-per-gpu-hour", type=float, default=0.0, help="USD, for the cost log. 0 on a free machine")
+    p.add_argument("--no-mlflow", action="store_true")
+    return p.parse_args(argv)
+
+
+def batch_plan(prompts_per_step, num_generations, world_size, per_device=None):
+    """(per-device batch, accumulation steps) giving the same global batch on any number of GPUs."""
+    rollouts = prompts_per_step * num_generations
+    if rollouts % world_size:
+        raise ValueError(f"{rollouts} rollouts per step cannot be split evenly over {world_size} GPUs")
+    per_gpu = rollouts // world_size
+    per_device = min(per_device or per_gpu, per_gpu)
+    if per_gpu % per_device:
+        raise ValueError(f"per-device batch {per_device} does not divide the {per_gpu} rollouts each GPU handles")
+    return per_device, per_gpu // per_device
+
+
+def precision(torch):
+    """bf16 where the GPU has it, fp16 on older ones such as the T4, neither on CPU."""
+    if not torch.cuda.is_available():
+        return None
+    return "bf16" if torch.cuda.is_bf16_supported(including_emulation=False) else "fp16"
+
+
+def stop_kwargs(eos_token_id, vllm):
+    """The model's full set of stop tokens, under the name each generator accepts."""
+    if not vllm:
+        return {"eos_token_id": eos_token_id}
+    return {"stop_token_ids": eos_token_id if isinstance(eos_token_id, list) else [eos_token_id]}
+
+
+def load_rows(path, balance, seed):
+    with open(path, encoding="utf-8") as f:
+        rows = [json.loads(line) for line in f if line.strip()]
+    if balance:
+        rows = balance_labels(rows, seed=seed)
+    columns = ("ticker", "as_of_date", "realized_return_pct")
+    return [{"prompt": as_chat(r["prompt"]), **{c: r[c] for c in columns}} for r in rows]
 
 
 def _model_init_kwargs(args, torch):
@@ -113,8 +152,9 @@ def _model_init_kwargs(args, torch):
         # comment for the CPU smoke-test failure this avoids.
         return {"device_map": None, "low_cpu_mem_usage": False}
 
+    dtype = torch.bfloat16 if precision(torch) == "bf16" else torch.float16
     if not args.load_in_4bit:
-        return {}
+        return {"dtype": dtype}
 
     from transformers import BitsAndBytesConfig
 
@@ -122,7 +162,7 @@ def _model_init_kwargs(args, torch):
         "quantization_config": BitsAndBytesConfig(
             load_in_4bit=True,
             bnb_4bit_quant_type="nf4",
-            bnb_4bit_compute_dtype=torch.bfloat16,
+            bnb_4bit_compute_dtype=dtype,
             # Nested (double) quantization -- an extra ~0.4 bits/param
             # saved by quantizing the quantization constants themselves,
             # real headroom on a 6-8GB card where every few hundred MB
@@ -134,16 +174,16 @@ def _model_init_kwargs(args, torch):
         # materialized on ONE real CUDA device before quantization --
         # letting from_pretrained's default heuristic auto-shard across
         # devices (or a meta device) breaks that assumption.
-        "device_map": {"": 0},
+        "device_map": {"": int(os.environ.get("LOCAL_RANK", 0))},
     }
 
 
-def main():
-    args = _parse_args()
+def main(argv=None):
+    args = _parse_args(argv)
 
     try:
         import torch
-        from datasets import load_dataset
+        from datasets import Dataset
         from transformers import GenerationConfig
         from trl import GRPOConfig, GRPOTrainer
         from peft import LoraConfig
@@ -164,11 +204,18 @@ def main():
         torch.backends.cuda.matmul.allow_tf32 = True
         torch.backends.cudnn.allow_tf32 = True
 
-    dataset = load_dataset("json", data_files=args.dataset, split="train")
-    print(f"Loaded {len(dataset)} training examples from {args.dataset}", file=sys.stderr)
+    dataset = Dataset.from_list(load_rows(args.dataset, not args.no_balance, args.seed))
+    world_size, rank = int(os.environ.get("WORLD_SIZE", 1)), int(os.environ.get("RANK", 0))
+    print(f"Loaded {len(dataset)} training examples from {args.dataset}, {world_size} process(es)", file=sys.stderr)
 
-    per_device_train_batch_size = args.per_device_train_batch_size or args.num_generations
+    try:
+        per_device, accumulation = batch_plan(
+            args.prompts_per_step, args.num_generations, world_size, args.per_device_train_batch_size)
+    except ValueError as e:
+        raise SystemExit(str(e))
 
+    if args.load_in_4bit and args.deepspeed:
+        raise SystemExit("--load-in-4bit does not work with ZeRO-3 sharding; drop one of them.")
     if args.load_in_4bit and args.no_lora:
         raise SystemExit("--load-in-4bit requires LoRA (can't backprop into 4-bit-quantized base weights) -- drop --no-lora.")
     if args.load_in_4bit and not torch.cuda.is_available():
@@ -189,25 +236,23 @@ def main():
         num_generations=args.num_generations,
         num_train_epochs=args.num_train_epochs,
         max_steps=args.max_steps,
-        per_device_train_batch_size=per_device_train_batch_size,
+        per_device_train_batch_size=per_device,
+        gradient_accumulation_steps=accumulation,
         learning_rate=args.learning_rate,
         max_completion_length=args.max_completion_length,
         gradient_checkpointing=args.gradient_checkpointing,
-        # >0 so rollouts within a group actually differ -- GRPO's
-        # advantage estimate needs variance across the num_generations
-        # samples for the SAME prompt; temperature=0 would make every
-        # rollout identical and every advantage zero.
-        temperature=0.8,
+        temperature=args.temperature,
+        beta=args.beta,
+        seed=args.seed,
+        bf16=precision(torch) == "bf16",
+        fp16=precision(torch) == "fp16",
+        deepspeed=args.deepspeed,
+        use_vllm=args.vllm,
+        **({"vllm_mode": "colocate", "vllm_gpu_memory_utilization": args.vllm_memory,
+            "vllm_max_model_length": 2048} if args.vllm else {}),
+        save_strategy="no",  # only the final adapter is used, and free disks are small
         logging_steps=1,
-        # NOT "mlflow" -- found live: trl's own internal profiling
-        # metric names (e.g. "profiling/Time taken:
-        # GRPOTrainer._prepare_inputs") contain a colon, which MLflow's
-        # strict metric-name validator rejects outright, crashing the
-        # entire run the first time that metric gets logged. A real
-        # trl/MLflow incompatibility, not something retrying fixes --
-        # MLflow logging for this script now happens after the fact
-        # (see _log_run_to_mlflow below), reading the finished run's
-        # own log file instead of relying on this live callback path.
+        # Not "mlflow": see app/training/run_tracking.py.
         report_to=[],
         # Auto-detected, not hardcoded either way: a real GPU training
         # run must NOT force CPU, but transformers' TrainingArguments
@@ -232,68 +277,35 @@ def main():
         # cleanly in 90-120 tokens under plain model.generate() with no
         # generation_config override at all -- this override, not more
         # max_completion_length, was the actual fix.
-        generation_kwargs={"eos_token_id": GenerationConfig.from_pretrained(args.model).eos_token_id},
+        generation_kwargs=stop_kwargs(GenerationConfig.from_pretrained(args.model).eos_token_id, args.vllm),
     )
+
+    from app.training.run_tracking import RunTracker
+
+    params = {k: getattr(args, k) for k in (
+        "model", "num_generations", "prompts_per_step", "learning_rate", "temperature", "beta", "lora_r", "no_lora",
+        "load_in_4bit", "gradient_checkpointing", "vllm", "deepspeed", "seed", "price_per_gpu_hour")}
+    params.update(examples=len(dataset), precision=precision(torch) or "fp32")
+    run_name = args.run_name or f"{Path(args.model).name}_g{args.num_generations}_gpu{world_size}_s{args.seed}"
+    tracker = RunTracker(args.output_dir, params, run_name, args.price_per_gpu_hour, use_mlflow=not args.no_mlflow)
 
     trainer = GRPOTrainer(
         model=args.model,
-        reward_funcs=grpo_reward_fn,
+        reward_funcs=LoggedReward(args.output_dir, rank),
         args=training_args,
         train_dataset=dataset,
         peft_config=peft_config,
+        callbacks=[tracker],
     )
 
     trainer.train()
     trainer.save_model(args.output_dir)
-    print(f"Saved trained adapter -> {args.output_dir}", file=sys.stderr)
-
-    _log_run_to_mlflow(trainer, args)
-
-
-def _log_run_to_mlflow(trainer, args) -> None:
-    """
-    Logs this finished run to the same local MLflow store
-    scripts/train_ml_classifier.py uses, under its own
-    "finsight-rlvr-grpo" experiment -- deliberately AFTER training
-    completes, not via trl's live report_to=["mlflow"] callback (see
-    that flag's own comment above for why: trl logs a profiling metric
-    name containing a colon, which crashed the run outright the one
-    time this was tried live). Reads trainer.state.log_history, which
-    the Trainer always populates regardless of report_to, so no
-    tracking data is actually lost by moving this after the fact.
-    Wrapped in try/except -- a logging failure here must never cost a
-    successful training run its saved adapter.
-    """
-    try:
-        import re
-
-        import mlflow
-
-        mlflow.set_experiment("finsight-rlvr-grpo")
-        with mlflow.start_run(run_name=f"{Path(args.model).name}_{'4bit' if args.load_in_4bit else 'full'}_{args.max_steps}steps"):
-            mlflow.log_params({
-                "model": args.model,
-                "max_steps": args.max_steps,
-                "num_generations": args.num_generations,
-                "max_completion_length": args.max_completion_length,
-                "load_in_4bit": args.load_in_4bit,
-                "gradient_checkpointing": args.gradient_checkpointing,
-                "learning_rate": args.learning_rate,
-            })
-            for entry in trainer.state.log_history:
-                step = entry.get("step")
-                for key, value in entry.items():
-                    if key == "step" or not isinstance(value, (int, float)):
-                        continue
-                    # MLflow metric names allow only alnum/_/-/./space//
-                    # -- trl's own metric names (e.g. "profiling/Time
-                    # taken: X") use a colon this rejects outright.
-                    safe_key = re.sub(r"[^A-Za-z0-9_\-. /]", "_", key)
-                    mlflow.log_metric(safe_key, value, step=step)
-            mlflow.log_artifacts(args.output_dir, artifact_path="adapter")
-        print("Logged MLflow run -> mlruns/ (run `mlflow ui` to browse)", file=sys.stderr)
-    except Exception as e:
-        print(f"[warning] MLflow logging failed (adapter was still saved successfully): {e}", file=sys.stderr)
+    trainer.accelerator.wait_for_everyone()
+    if trainer.is_world_process_zero():
+        rollouts = summarize_rollouts(args.output_dir)
+        (Path(args.output_dir) / "rollout_summary.json").write_text(json.dumps(rollouts, indent=1), encoding="utf-8")
+        print(f"Saved to {args.output_dir}. Prompts whose rollouts disagreed: {rollouts.get('mixed_fraction', 0):.0%}",
+              file=sys.stderr)
 
 
 if __name__ == "__main__":

@@ -37,6 +37,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from app.training.rollout_log import as_chat
+
 DEFAULT_MODEL = "Qwen/Qwen2.5-7B-Instruct"
 DEFAULT_DATASET = str(Path(__file__).resolve().parent / "rlvr_dataset_train_v2_sft.jsonl")
 DEFAULT_OUTPUT_DIR = str(Path(__file__).resolve().parent / "sft_output")
@@ -120,6 +122,10 @@ def main():
         torch.backends.cudnn.allow_tf32 = True
 
     dataset = load_dataset("json", data_files=args.dataset, split="train")
+    # As chat messages, the format the model is evaluated in; bare strings would skip the chat template.
+    dataset = dataset.map(lambda r: {
+        "prompt": as_chat(r["prompt"]), "completion": [{"role": "assistant", "content": r["completion"]}],
+    })
     print(f"Loaded {len(dataset)} SFT examples from {args.dataset}", file=sys.stderr)
 
     if args.load_in_4bit and args.no_lora:
