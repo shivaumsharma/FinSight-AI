@@ -304,6 +304,8 @@ def _run_job(job_id: str, question: str, orchestrator_name: str,
             result = context_to_api_dict(context)
             usage = provider.get_last_usage()
             result["llm_usage"] = usage
+            # Latency, tokens and cost for this run and each of its steps (app/core/tracing.py).
+            result["run_stats"] = context.metadata.get("run_stats")
             if usage:
                 logger.info(f"[job {job_id}] {context.ticker}: llm_usage={usage}")
             db.mark_done(job_id, result, pdf_path)

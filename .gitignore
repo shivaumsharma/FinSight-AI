@@ -48,6 +48,9 @@ scripts/finetuned_bge_embeddings/
 # filing text/real user questions that shouldn't be committed.
 llm_logs/
 
+# Per-report latency, token and cost records (app/core/tracing.py).
+/traces/
+
 # Output of scripts/compare_local_vs_hosted_narrative.py -- a local,
 # point-in-time comparison artifact for a manual review, not source.
 narrative_comparison/

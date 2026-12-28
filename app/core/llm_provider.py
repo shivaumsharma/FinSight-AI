@@ -65,6 +65,7 @@ from typing import Optional
 
 import requests
 
+from app.core import tracing
 from app.core.paths import LLM_LOG_DIR
 
 LLM_TIMEOUT_SECONDS = 60
@@ -131,10 +132,12 @@ class LocalLlamaProvider(LLMProvider):
         return self._report_generator
 
     def generate(self, prompt: str, max_new_tokens: int = 700) -> str:
-        try:
-            text, usage = self.report_generator.generate_with_usage(prompt, max_new_tokens=max_new_tokens)
-        except Exception as e:
-            raise LLMProviderError(f"Local inference failed: {e}") from e
+        with tracing.llm_call("local-llama") as call:
+            try:
+                text, usage = self.report_generator.generate_with_usage(prompt, max_new_tokens=max_new_tokens)
+            except Exception as e:
+                raise LLMProviderError(f"Local inference failed: {e}") from e
+            call.record_usage(usage)
 
         if usage:
             self._usage = self._accumulate(self._usage, usage)
@@ -176,6 +179,10 @@ class HostedProvider(LLMProvider):
         self._usage = None
 
     def generate(self, prompt: str, max_new_tokens: int = 700) -> str:
+        with tracing.llm_call(self.model, self.base_url) as call:
+            return self._generate(prompt, max_new_tokens, call)
+
+    def _generate(self, prompt: str, max_new_tokens: int, call: tracing.LLMCall) -> str:
         last_error = None
         payload = {
             "model": self.model,
@@ -214,6 +221,7 @@ class HostedProvider(LLMProvider):
             payload["reasoning_effort"] = "none"
 
         for attempt in range(self.max_retries + 1):
+            call.record_attempt(attempt + 1)
             try:
                 resp = requests.post(
                     f"{self.base_url}/chat/completions",
@@ -233,6 +241,7 @@ class HostedProvider(LLMProvider):
             if resp.status_code == 200:
                 data = resp.json()
                 usage = data.get("usage")
+                call.record_usage(usage)
                 if usage:
                     self._usage = self._accumulate(self._usage, usage)
                 return data["choices"][0]["message"]["content"]

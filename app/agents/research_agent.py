@@ -30,6 +30,7 @@ The rewritten agent:
 import logging
 from typing import Callable, Optional
 
+from app.core import tracing
 from app.core.research_context import ResearchContext
 from app.core.company_resolver import resolve_companies, is_comparison_question
 from app.planner import Planner
@@ -59,10 +60,20 @@ class ResearchAgent:
         on_step: Optional[Callable[[str], None]] = None,
     ) -> ResearchContext:
 
-        companies = resolve_companies(question)
+        with tracing.report("hand_rolled") as trace:
+            context = self._run(question, risk_tolerance, on_step, trace)
+        context.add_metadata("run_stats", trace.summary)
+        return context
+
+    def _run(self, question, risk_tolerance, on_step, trace) -> ResearchContext:
+
+        with tracing.step("resolve_company"):
+            companies = resolve_companies(question)
 
         if not companies:
             raise NoCompanyDetectedError(question)
+
+        trace.set_ticker(companies[0])
 
         context = ResearchContext(
             ticker=companies[0],
@@ -74,7 +85,8 @@ class ResearchAgent:
             context.mode = "comparison"
             context.metadata["peer_ticker"] = companies[1]
 
-        plan = self.planner.create_plan(question)
+        with tracing.step("planner"):
+            plan = self.planner.create_plan(question)
 
         if context.mode == "comparison" and "comparison_tool" not in plan:
             plan.append("comparison_tool")
@@ -112,7 +124,8 @@ class ResearchAgent:
             # same way, trailing ones included, is safe, not just
             # convenient.
             try:
-                tool.run(context)
+                with tracing.step(tool_name):
+                    tool.run(context)
             except Exception as e:
                 logger.warning(f"[research_agent] {tool_name} failed for '{question}' (non-fatal, continuing): {e}")
                 context.metadata.setdefault("tool_errors", []).append({"tool": tool_name, "error": str(e)})

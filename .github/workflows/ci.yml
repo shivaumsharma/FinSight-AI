@@ -33,7 +33,7 @@ jobs:
       # hand-curated, so a new import in app/ needs its package added here too --
       # the usual symptom is a ModuleNotFoundError at test collection.
       - name: Install test dependencies
-        run: pip install pandas numpy langgraph==1.2.9 redis fastapi httpx yfinance rapidfuzz python-dotenv pywebpush joblib scikit-learn python-multipart pypdf sarvamai xgboost shap reportlab -r requirements-dev.txt
+        run: pip install pandas numpy langgraph==1.2.9 redis fastapi httpx yfinance rapidfuzz python-dotenv pywebpush joblib scikit-learn python-multipart pypdf sarvamai xgboost shap reportlab opentelemetry-sdk==1.27.0 -r requirements-dev.txt
 
       # Excluded (run locally with the full environment):
       #   test_finbert.py          manual smoke test, needs the model stack + Hugging Face
