@@ -448,6 +448,27 @@ The gap this whole investigation was chasing is now nearly closed -- mega-caps m
 
 ---
 
+## 11. Verdict model fine-tune (GRPO and SFT), correction
+
+A research track, separate from the recommendation engine. **No new accuracy numbers yet:** the multi-GPU runs have not been done.
+
+Earlier results on the 117-example held-out set (Qwen2.5-7B):
+
+| Model | Correct | Accuracy | 95% interval |
+|---|---:|---:|---|
+| Base | 47 | 40.2% | 31.7% to 49.2% |
+| SFT | 51 | 43.6% | 34.9% to 52.6% |
+| Always answer Buy | 70 | 59.8% | 50.8% to 68.3% |
+
+SFT is not shown to be better than the base, and both are below always answering Buy. Two flaws were also found on 2026-12-28:
+
+- **Overlap.** Training returns covered the same months as the held-out set. 62 of the 117 rows are companies also trained on, and copying the company's training label is right on 50 of those 62. The SFT score is therefore not a clean held-out score.
+- **Prompt format.** Training used bare text, evaluation used the chat format.
+
+Both are fixed in the code. The data was rebuilt so every training return ends before the held-out window, and a second held-out set of 911 companies was added, where copying the training label is right on 207 of 501 rows against 304 for always Buy. Method, data and the commands for the pending runs: [docs/GRPO_TRAINING.md](docs/GRPO_TRAINING.md).
+
+---
+
 ## Resume-ready framing
 
 Numbers that survive a follow-up question are worth more than a single flattering percentage. Suggested framing, in that spirit:
