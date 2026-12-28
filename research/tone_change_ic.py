@@ -1,4 +1,4 @@
-"""tone_change_ic.py -- RESEARCH SANDBOX. Scores the G7 PRE-REGISTRATION in SPRINT_TRACKER.md exactly (P4's design, tone signals)."""
+"""tone_change_ic.py -- RESEARCH SANDBOX. Scores the G7 PRE-REGISTRATION in SPRINT_TRACKER.md (repo history, 95c171bf9f) exactly (P4's design, tone signals)."""
 import re, sys, warnings
 from pathlib import Path
 import pandas as pd

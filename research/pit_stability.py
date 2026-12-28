@@ -1,5 +1,5 @@
 """
-pit_stability.py -- RESEARCH SANDBOX. G3 of SPRINT_TRACKER.md: rerun the EDGAR-fed production scorer and
+pit_stability.py -- RESEARCH SANDBOX. G3 of SPRINT_TRACKER.md (repo history, 95c171bf9f): rerun the EDGAR-fed production scorer and
 capture the DCF's own uncertainty outputs (Monte Carlo + WACC x terminal-growth grid) next to every score.
 
 Run: python research/pit_stability.py run      (about 45 minutes on 16 cores; writes research/data/g3_scores.csv)

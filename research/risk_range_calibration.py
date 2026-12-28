@@ -1,6 +1,6 @@
 """
 risk_range_calibration.py -- RESEARCH SANDBOX. Does the 10th-90th percentile range from app/analysis/risk_range.py
-contain the realised price ~80% of the time? (Pre-registered in SPRINT_TRACKER.md, "Fix 2".)
+contain the realised price ~80% of the time? (Pre-registered in SPRINT_TRACKER.md (repo history, 95c171bf9f), "Fix 2".)
 
 Every quarter-end date, every ticker with >= 252 days of history: range from trailing volatility, then compare with
 the actual price 63 and 252 trading days later. Reports coverage (target 80%), and the share of misses above/below.

@@ -1,5 +1,5 @@
 """
-insider_ic.py -- RESEARCH SANDBOX. Scores the INSIDER PRE-REGISTRATION in SPRINT_TRACKER.md exactly.
+insider_ic.py -- RESEARCH SANDBOX. Scores the INSIDER PRE-REGISTRATION in SPRINT_TRACKER.md (repo history, 95c171bf9f) exactly.
 
 I1 = open-market purchase value by officers/directors in the 180 days before T, divided by market cap at T.
 I2 = number of distinct insiders who bought in the same window. Stocks with no purchase get 0.

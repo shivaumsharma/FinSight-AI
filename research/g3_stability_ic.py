@@ -1,4 +1,4 @@
-"""g3_stability_ic.py -- RESEARCH SANDBOX. Scores the G3 PRE-REGISTRATION in SPRINT_TRACKER.md exactly.
+"""g3_stability_ic.py -- RESEARCH SANDBOX. Scores the G3 PRE-REGISTRATION in SPRINT_TRACKER.md (repo history, 95c171bf9f) exactly.
 
 Stable = S >= 0.8, unstable = S < 0.8 (S1 = Monte Carlo agreement with the base verdict, S2 = share of the 25 WACC x
 terminal-growth cells agreeing). S3 = Monte Carlo prob_undervalued used directly as a score.

@@ -1,4 +1,4 @@
-"""ml_cross_section_4q_issuance.py -- RESEARCH SANDBOX. A1c of the A1c PRE-REGISTRATION in SPRINT_TRACKER.md: the A1b protocol
+"""ml_cross_section_4q_issuance.py -- RESEARCH SANDBOX. A1c of the A1c PRE-REGISTRATION in SPRINT_TRACKER.md (repo history, 95c171bf9f): the A1b protocol
 with one extra feature, share_growth (net share issuance). Reports the A1b-style bar plus the change versus the same run without it."""
 import sys, warnings
 from pathlib import Path

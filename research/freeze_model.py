@@ -8,7 +8,7 @@ walk-forward retrain). Models and settings are the A1b ones, unchanged: HistGrad
 next-4-quarter return, features = the 16 base features (rank-normalised per date) + sector dummies.
 
 Outputs (gitignored): research/data/frozen_model_2025-06-30.joblib and a manifest with the file's SHA-256, written below and
-copied into SPRINT_TRACKER.md so the freeze is auditable. Also verifies the frozen model reproduces the walk-forward
+copied into SPRINT_TRACKER.md (repo history, 95c171bf9f) so the freeze is auditable. Also verifies the frozen model reproduces the walk-forward
 predictions for the freeze date.
 
 Run: python research/freeze_model.py

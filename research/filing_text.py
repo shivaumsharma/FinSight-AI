@@ -1,7 +1,7 @@
 """
 filing_text.py -- RESEARCH SANDBOX (not production code).
 
-P4 of SPRINT_TRACKER.md, step 1: download 10-K filings for the pre-registered sample
+P4 of SPRINT_TRACKER.md (repo history, 95c171bf9f), step 1: download 10-K filings for the pre-registered sample
 and cut out Item 1A (Risk Factors). Text is cached under research/data/filings/.
 
 Run: python research/filing_text.py [--limit N]

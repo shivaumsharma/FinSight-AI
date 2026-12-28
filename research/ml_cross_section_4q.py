@@ -1,4 +1,4 @@
-"""ml_cross_section_4q.py -- RESEARCH SANDBOX. A1b of the G5 pre-registration in SPRINT_TRACKER.md, exactly as written:
+"""ml_cross_section_4q.py -- RESEARCH SANDBOX. A1b of the G5 pre-registration in SPRINT_TRACKER.md (repo history, 95c171bf9f), exactly as written:
 the A1 walk-forward models, but target and evaluation are the next FOUR quarters' return; Newey-West (lag 3) t-statistics."""
 import sys, warnings
 from pathlib import Path

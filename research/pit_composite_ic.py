@@ -1,5 +1,5 @@
 """
-pit_composite_ic.py -- RESEARCH SANDBOX. Scores the P2b pre-registration in SPRINT_TRACKER.md.
+pit_composite_ic.py -- RESEARCH SANDBOX. Scores the P2b pre-registration in SPRINT_TRACKER.md (repo history, 95c171bf9f).
 
 H1: Spearman IC of raw composite_score vs next-quarter total return, per quarter-end.
 H2: sector-neutral -- within-(date, sector) percentile rank of composite_score vs forward
