@@ -103,7 +103,7 @@ Every tool reads from and writes to one shared `ResearchContext` object. The pla
 | LLM (planning + report generation) | Hosted OpenAI-compatible chat API by default (`LLM_PROVIDER=hosted`, Groq/Together/OpenRouter/OpenAI); Qwen2.5-1.5B-Instruct served locally via `llama.cpp` (Q8_0 GGUF) with `LLM_PROVIDER=local` |
 | Backend API | FastAPI, session auth (PBKDF2-SHA256, 600k iterations), SQLite (stdlib, no ORM), background job queue |
 | Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS, PWA (service worker, Web Push) |
-| Retrieval | ChromaDB + `BAAI/bge-base-en-v1.5` embeddings, raw (a cross-encoder reranker was tried and measured worse — see [EVALUATION.md](../EVALUATION.md)) |
+| Retrieval | ChromaDB + `BAAI/bge-base-en-v1.5` embeddings, raw. A cross-encoder reranker and BM25 hybrid search were both tried and scored lower on the labeled benchmark — see [EVALUATION.md](../EVALUATION.md); hybrid is available with `RETRIEVAL_MODE=hybrid` |
 | Filing sourcing | Live SEC EDGAR API (US tickers) + live NSE India corporate-announcements API (`.NS` tickers) — any ticker with coverage, not a fixed set |
 | Sentiment | FinBERT (`ProsusAI/finbert`) — scored separately for filing tone and news tone |
 | Financial data | yfinance, with in-process caching and a batched-request pattern to survive cloud-datacenter IP throttling; SEC EDGAR XBRL as an as-filed fallback for annual statements (`FUNDAMENTALS_SOURCE=auto\|yfinance\|edgar`) |
@@ -116,8 +116,9 @@ Every tool reads from and writes to one shared `ResearchContext` object. The pla
 | Orchestration | Hand-rolled controller, plus a LangGraph port kept alongside it as a documented, benchmarked alternative — see [EVALUATION.md](../EVALUATION.md) |
 | Caching | Redis — content-addressed for valuation/narrative output, TTL-only for statement fetches; degrades to a no-op if unreachable |
 | Report output | reportlab (downloadable PDF) |
-| Deployment | Vercel (frontend, saved-data demo). The API ran on AWS Elastic Beanstalk (Terraform-defined) behind CloudFront and is now switched off; Google Cloud Run, Railway and a plain DigitalOcean droplet (`infra/digitalocean_droplet_setup.sh`) are supported as alternatives |
-| Testing / CI | pytest (1,171 test functions, 69 files), GitHub Actions with failure-annotation diagnostics |
+| Tracing | OpenTelemetry: latency, tokens and cost for every report, agent step and LLM call (`app/core/tracing.py`) |
+| Deployment | Vercel (frontend, saved-data demo). The API ran on AWS Elastic Beanstalk (Terraform-defined) behind CloudFront and is now switched off; Google Cloud Run, Railway and a plain DigitalOcean droplet (`infra/digitalocean_droplet_setup.sh`) are supported as alternatives. A Helm chart (`deploy/helm/finsight`) runs the API and web app on Kubernetes, tested on a local kind cluster |
+| Testing / CI | pytest (1,307 test functions, 81 files), GitHub Actions with failure-annotation diagnostics |
 
 ---
 
@@ -139,7 +140,7 @@ Autonomous_Financial_Research_Agent/
 │   ├── rag/                    # Chunking, embeddings, ChromaDB, report generation
 │   ├── reasoning/               # Market movers, model consensus, backtest stats
 │   ├── reporting/               # Report/PDF building, news, institutional ratings
-│   ├── tests/                  # 1,171 tests across 69 files
+│   ├── tests/                  # 1,307 tests across 81 files
 │   ├── tools/                  # Agent tools (market, valuation, RAG, sentiment, ...)
 │   ├── training/                # GRPO / RLVR fine-tuning pipeline
 │   ├── utils/
@@ -153,6 +154,8 @@ Autonomous_Financial_Research_Agent/
 │   └── public/                  # Service worker, PWA icons
 │
 ├── scripts/                    # Backtests, benchmarks, training-set builders
+├── infra/                      # Terraform (AWS), DigitalOcean setup script
+├── deploy/helm/finsight/       # Helm chart for Kubernetes
 ├── EVALUATION.md                 # Full evaluation results & methodology
 ├── requirements.txt
 ├── Dockerfile
@@ -268,6 +271,33 @@ Then set `FINSIGHT_API_URL` (the Cloud Run URL above) and `FINSIGHT_API_KEY` (ma
 cd web && npx vercel@latest --prod
 ```
 
+**Kubernetes (Helm)** — `deploy/helm/finsight` runs the API and the web app. It was tested on a local [kind](https://kind.sigs.k8s.io/) cluster only, never on a cloud cluster. From the repo root:
+
+```bash
+kind create cluster --name finsight
+docker build -t finsight-api:latest .
+docker build -t finsight-web:latest web
+kind load docker-image finsight-api:latest finsight-web:latest --name finsight
+
+# .env is your filled-in copy of .env.example. Values in the secret win over the chart's own settings.
+kubectl create secret generic finsight-env --from-env-file=.env
+helm install finsight deploy/helm/finsight --set existingSecret=finsight-env
+kubectl port-forward svc/finsight-web 3000:80   # then open http://localhost:3000
+```
+
+| | API | Web |
+|---|---|---|
+| Replicas | 1 | 2 |
+| Requests | 250m CPU, 1 GiB | 100m CPU, 128 MiB |
+| Limits | 2 CPU, 4 GiB | 500m CPU, 512 MiB |
+| Health checks | startup, readiness and liveness on `/health` | readiness and liveness on `/api/health` |
+
+- The API has one replica on purpose: jobs run inside the process and are stored in SQLite, so a second replica would need Postgres and a shared queue first. Updates stop the old pod before starting the new one.
+- Accounts, reports, traces and downloaded models live on a persistent volume, which `helm uninstall` leaves in place.
+- Both containers run as a non-root user with no extra privileges.
+- Set `SEC_EDGAR_CONTACT` in `.env`. SEC refuses requests without a contact address, and the company lookup every report starts with uses SEC data.
+- Set `ingress.enabled=true`, `ingress.host` and `ingress.tlsSecretName` to expose it. Live prices need the ingress, and streaming voice does not work through this chart yet.
+
 **Alternative: Railway** — the committed `Dockerfile`/`railway.json` support a one-service Railway deploy for the API (`railway login`, `railway init`, attach a persistent volume for `jobs.db`/`reports/`, `railway variables set ...` for each `.env.example` key, `railway up`). Potentially simpler for a from-scratch setup, since Railway auto-provisions its own build trigger instead of the manual Cloud Console wizard above.
 
 **Alternative: DigitalOcean droplet** — a plain VM instead of a managed container platform, useful for dedicated, always-on compute. Uses the same platform-agnostic `Dockerfile` as Cloud Run/Railway above, nothing droplet-specific baked into the image itself.
@@ -287,17 +317,45 @@ The script prints exactly what's still needed afterward (filling in real `.env` 
 
 ---
 
+## Tracing and cost
+
+Every report run is one OpenTelemetry trace, with a span for each agent step and each LLM call. When a report finishes, its latency, tokens and cost are written as one JSON line to `DATA_DIR/traces/` and returned in the API result as `run_stats`. Spans hold names, timings, tokens and cost, never prompts or answers.
+
+```bash
+python scripts/trace_summary.py                     # averages per report and per step
+python scripts/trace_summary.py --price 0.33 0.71   # what the same tokens would cost at these USD prices per million
+```
+
+Set `OTEL_EXPORTER_OTLP_ENDPOINT` to also send the spans to an OTLP (gRPC) collector such as Jaeger. Cost uses the price list in `app/core/tracing.py`; a model with no known price is reported as unknown, not as zero. `TRACING_ENABLED=false` turns it all off.
+
+Measured on 2026-12-28 over six reports (AAPL, MSFT, NFLX, COST, NVDA, HD) with `qwen2.5:7b` running locally on an RTX 3060 laptop and SEC filings read from the local cache:
+
+| Per report | Mean |
+|---|---:|
+| Time | 56.2 s (median 57.1 s) |
+| of which report writing | 32.0 s |
+| of which news | 16.6 s |
+| Tokens | 4,148 in, 676 out, over 2 LLM calls |
+| Cost, local model | $0 |
+| Cost of the same tokens at Groq's `gpt-oss-120b` price ($0.33 / $0.71 per million) | $0.0019 |
+
+The Groq figure is a projection, not a bill: no hosted run was made, and a reasoning model may write more tokens than the local one did. The first report after a restart is slower because the models have to load.
+
+---
+
 ## Testing & Quality
 
-1,171 test functions across 69 files, covering the recommendation engine, valuation pipeline, auth, RAG retrieval, the job queue's concurrency behavior, every external API client (SEC EDGAR, NSE India, Sarvam, Finnhub), and the full HTTP API surface — run via `pytest app/tests/`. CI runs on every push via GitHub Actions, with pytest failures re-emitted as annotations so a break is diagnosable from the Checks API without needing repo sign-in.
+1,307 test functions across 81 files, covering the recommendation engine, valuation pipeline, auth, RAG retrieval, the job queue's concurrency behavior, every external API client (SEC EDGAR, NSE India, Sarvam, Finnhub), and the full HTTP API surface — run via `pytest app/tests/`. CI runs on every push via GitHub Actions, with pytest failures re-emitted as annotations so a break is diagnosable from the Checks API without needing repo sign-in.
 
 ---
 
 ## Roadmap
 
-**Completed:** financial statement normalization, DCF/FCFF/WACC engines, live SEC EDGAR + NSE India sourcing, ChromaDB retrieval, query intent classification, FinBERT sentiment, agentic LLM+rule-based tool planning, self-evaluation scoring, a benchmarked LangGraph orchestration alternative, Redis caching, full auth + PWA + Web Push, a simulated paper-trading platform, a 31-signal Alpha Factors scorecard, two-way voice (input + spoken replies), voice-driven onboarding, a shared multi-turn conversational assistant on both Chat and Home, and a walk-forward portfolio backtest with transaction costs and risk-adjusted return metrics.
+**Completed:** financial statement normalization, DCF/FCFF/WACC engines, live SEC EDGAR + NSE India sourcing, ChromaDB retrieval, query intent classification, FinBERT sentiment, agentic LLM+rule-based tool planning, self-evaluation scoring, a benchmarked LangGraph orchestration alternative, Redis caching, full auth + PWA + Web Push, a simulated paper-trading platform, a 31-signal Alpha Factors scorecard, two-way voice (input + spoken replies), voice-driven onboarding, a shared multi-turn conversational assistant on both Chat and Home, and a walk-forward portfolio backtest with transaction costs and risk-adjusted return metrics, OpenTelemetry tracing with cost per report, and a Helm chart.
 
-**Planned:** hybrid retrieval (vector + BM25), multi-quarter financial reasoning, an automated evaluation dashboard, portfolio-level analysis, a trained RLVR checkpoint, further voice-driven app navigation, Postgres migration, request-level rate limiting, a committed CD pipeline.
+**Tested, not adopted:** hybrid retrieval (vector + BM25), see [EVALUATION.md](../EVALUATION.md).
+
+**Planned:** multi-quarter financial reasoning, an automated evaluation dashboard, portfolio-level analysis, a trained RLVR checkpoint, further voice-driven app navigation, Postgres migration, request-level rate limiting, a committed CD pipeline.
 
 ---
 

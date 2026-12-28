@@ -19,17 +19,30 @@ An AI agent for equity research. Ask about a listed company and it plans which t
 - Every report shows how its calls did against what the stock actually did over the next 12 months, next to an "always buy" baseline: 38.6% against 58.4% so far, across 1,907 calls.
 - The backtest covers about 1,000 tickers and is built so it only uses data that was available on each date.
 - Moving the local model to llama.cpp cut report writing from about 257 seconds to about 65 seconds on the same machine.
+- I tested adding keyword search (BM25) to the filing search. It scored lower on my labeled questions, so the app still uses embeddings only.
 - Over 1,000 automated tests run on every push.
+
+## Cost and speed per report
+
+| Average per report | |
+|---|---|
+| Time | 56 seconds |
+| Tokens | 4,148 in, 676 out |
+| Cost on the local model | $0 |
+| Cost at Groq prices | about $0.002 (estimate) |
+
+Measured over 6 reports on US companies with a local 7B model on my laptop, using saved filings. The Groq cost applies its price for gpt-oss-120b to the same token counts. Writing the report takes 32 of the 56 seconds. Every run is traced, and `python scripts/trace_summary.py` prints these averages.
 
 ## How it works
 
 | Part | Built with |
 |---|---|
 | Research agent and API | Python, FastAPI, an LLM planner (hosted or local) |
-| Filing search | ChromaDB, SEC EDGAR, NSE India |
+| Filing search | ChromaDB with bge embeddings, optional BM25, SEC EDGAR, NSE India |
 | Valuation and scoring | A from-scratch DCF, FinBERT sentiment, scikit-learn and XGBoost |
 | Web app | Next.js, TypeScript |
-| Hosting | AWS, Terraform, Vercel for the demo |
+| Tracing | OpenTelemetry, with time, tokens and cost for every step |
+| Hosting | AWS, Terraform, a Helm chart for Kubernetes, Vercel for the demo |
 
 ## Run it locally
 
@@ -47,7 +60,7 @@ In a second terminal:
 cd web && npm install && npm run dev
 ```
 
-Run the tests with `pytest app/tests/`.
+Run the tests with `pytest app/tests/`. To run it on Kubernetes, see the [Helm steps](docs/DETAILS.md#deployment).
 
 ## More detail
 
