@@ -11,13 +11,18 @@ Supports:
 
 - persistent storage
 - metadata filtering
-- future hybrid retrieval
+- hybrid retrieval (BM25 + embeddings, see hybrid_search.py)
 """
 
 import os
 import chromadb
 
 from sentence_transformers import SentenceTransformer
+
+from app.rag.hybrid_search import bm25_rank, reciprocal_rank_fusion
+
+# How many candidates each ranker contributes before fusion.
+HYBRID_CANDIDATES = 50
 
 # Process-wide singleton cache, mirroring app/core/llm_provider.py.
 # ChromaVectorStore is reconstructed fresh (via a new RAGPipeline())
@@ -151,6 +156,29 @@ class ChromaVectorStore:
         )
 
         return results
+
+    #############################################################
+
+    def query_hybrid(self, query, n_results=10, where=None):
+        """Embedding and BM25 rankings merged with reciprocal rank fusion. Same return shape as
+        query_documents (minus distances, which a fused rank does not have)."""
+        stored = self.collection.get(where=where, include=["documents", "metadatas"])
+        ids = stored["ids"]
+        if not ids:
+            return {"ids": [[]], "documents": [[]], "metadatas": [[]]}
+
+        depth = max(HYBRID_CANDIDATES, n_results)
+        dense = self.query_documents(query, n_results=min(depth, len(ids)), where=where)["ids"][0]
+        keyword = bm25_rank(query, ids, stored["documents"])[:depth]
+
+        by_id = {i: (doc, meta) for i, doc, meta in zip(ids, stored["documents"], stored["metadatas"])}
+        # A concurrent re-ingest can replace chunks between the two reads above; skip ids we no longer hold text for.
+        fused = [i for i in reciprocal_rank_fusion([dense, keyword]) if i in by_id][:n_results]
+        return {
+            "ids": [fused],
+            "documents": [[by_id[i][0] for i in fused]],
+            "metadatas": [[by_id[i][1] for i in fused]],
+        }
 
     #############################################################
 

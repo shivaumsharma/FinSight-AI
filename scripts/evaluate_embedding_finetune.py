@@ -34,10 +34,9 @@ from app.reasoning.query_classifier import QueryClassifier
 from app.reasoning.retrieval_planner import RetrievalPlanner
 from app.evaluation.retrieval_labels import QUERIES, RELEVANT_BY_QUERY
 
-from evaluate_retrieval import evaluate_ranking, fmt, K
+from evaluate_retrieval import evaluate_ranking, fmt
 
 FINETUNED_MODEL_PATH = str(Path(__file__).resolve().parent / "finetuned_bge_embeddings")
-BASELINE_MODEL_NAME = "BAAI/bge-base-en-v1.5"
 
 
 def rank_by_similarity(model, query, texts):
@@ -53,8 +52,7 @@ def main():
     classifier = QueryClassifier()
     planner = RetrievalPlanner()
 
-    print("Loading baseline and fine-tuned models...", file=sys.stderr)
-    baseline_model = SentenceTransformer(BASELINE_MODEL_NAME)
+    print("Loading fine-tuned model...", file=sys.stderr)
     finetuned_model = SentenceTransformer(FINETUNED_MODEL_PATH)
 
     baseline_results = []
@@ -80,7 +78,7 @@ def main():
         # pool (same as evaluate_retrieval.py) -- chunk_id "TICKER_i"
         # = the chunk at baseline rank i, matching how the labels in
         # retrieval_labels.py were created.
-        raw_chunks = pipeline.query_pipeline(retrieval_query, ticker=ticker, n_results=20)
+        raw_chunks = pipeline.query_pipeline(retrieval_query, ticker=ticker, n_results=20, mode="dense")
         pool_texts = [c["text"] for c in raw_chunks]
         pool_ids = [f"{ticker}_{i}" for i in range(len(pool_texts))]
 

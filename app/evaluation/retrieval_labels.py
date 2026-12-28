@@ -88,3 +88,16 @@ RELEVANT_BY_QUERY = {
     "cost_investment": {"COST_0", "COST_2"},
     "googl_risks": {"GOOGL_0", "GOOGL_1", "GOOGL_5", "GOOGL_6"},
 }
+
+# The same judgments keyed by chunk number instead of rank, so any retriever can be scored against them.
+# Chunk numbers index the filings frozen in retrieval_corpus.json: the ones the labels were written against
+# in July 2026. The live filings have changed since, and rank-based labels cannot notice that.
+RELEVANT_CHUNKS_BY_QUERY = {
+    "aapl_investment": {0, 1, 2, 3},
+    "aapl_ai_demand": set(),
+    "msft_investment": {0, 1, 3, 4, 7},
+    "msft_financial": {0, 1, 2, 3, 4, 7, 10, 11},
+    "nflx_investment": {0, 1, 2, 3, 4, 5, 6, 7, 21, 23, 27, 28},
+    "cost_investment": {0, 1},
+    "googl_risks": {8, 24, 25, 26},
+}
