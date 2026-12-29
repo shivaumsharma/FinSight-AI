@@ -195,6 +195,48 @@ def test_run_screener_respects_limit(monkeypatch):
     assert result["total_matched"] == 3  # limit trims the returned page, not the match count
 
 
+# ---------------------------------------------------------------- run_screener: market caps in different currencies
+
+# 6.9T rupees is about $75B, so by true size the order is Apple, Reliance, Bajaj, Tiny.
+_MIXED = [
+    _yahoo_result("BAJFINANCE.NS", currency="INR", marketCap=6_900_000_000_000),
+    _yahoo_result("AAPL", marketCap=4_900_000_000_000),
+    _yahoo_result("RELIANCE.NS", currency="INR", marketCap=16_700_000_000_000),
+    _yahoo_result("TINY", marketCap=1_000_000_000),
+]
+
+
+def _mixed_universe(monkeypatch, rupee_rate):
+    _mock_universe_and_quotes(monkeypatch, [r["symbol"] for r in _MIXED], _MIXED)
+    monkeypatch.setattr(screener, "get_usd_conversion_rate", {"USD": 1.0, "INR": rupee_rate}.get, raising=False)
+
+
+def _tickers(result):
+    return [r["ticker"] for r in result["results"]]
+
+
+def test_market_cap_sorts_by_true_size_across_currencies(monkeypatch):
+    _mixed_universe(monkeypatch, 1 / 92)
+    result = screener.run_screener({}, sort_by="market_cap")
+    assert _tickers(result) == ["AAPL", "RELIANCE.NS", "BAJFINANCE.NS", "TINY"]
+    assert result["results"][2]["market_cap_usd"] == pytest.approx(75e9)
+    assert result["results"][2]["market_cap"] == 6_900_000_000_000  # Yahoo's own figure is kept
+    assert _tickers(screener.run_screener({}, sort_by="market_cap", sort_desc=False))[0] == "TINY"
+
+
+def test_market_cap_filters_are_in_dollars(monkeypatch):
+    _mixed_universe(monkeypatch, 1 / 92)
+    assert _tickers(screener.run_screener({"market_cap_min": 1e12})) == ["AAPL"]
+    assert _tickers(screener.run_screener({"market_cap_max": 100e9})) == ["BAJFINANCE.NS", "TINY"]
+
+
+def test_without_an_exchange_rate_a_market_cap_is_left_out_of_comparisons(monkeypatch):
+    _mixed_universe(monkeypatch, None)
+    assert _tickers(screener.run_screener({}))[:2] == ["AAPL", "TINY"]
+    assert _tickers(screener.run_screener({"market_cap_min": 1})) == ["AAPL", "TINY"]
+    assert screener.run_screener({})["total_matched"] == 4
+
+
 # ---------------------------------------------------------------- caching
 
 def test_run_screener_uses_the_cache_within_ttl(monkeypatch):

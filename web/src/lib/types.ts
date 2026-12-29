@@ -679,7 +679,10 @@ export interface ScreenerRow {
   currency: string;
   price: number;
   change_pct: number | null;
+  /** In `currency`. */
   market_cap: number | null;
+  /** What the screener filters and sorts on. Null when there is no exchange rate. */
+  market_cap_usd: number | null;
   pe_ratio: number | null;
   forward_pe: number | null;
   pb_ratio: number | null;

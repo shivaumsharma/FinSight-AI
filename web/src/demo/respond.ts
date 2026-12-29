@@ -55,8 +55,8 @@ function parseBody(init?: RequestInit): Record<string, unknown> {
 }
 
 const SCREENER_FILTERS: [string, keyof ScreenerRow, "min" | "max"][] = [
-  ["market_cap_min", "market_cap", "min"],
-  ["market_cap_max", "market_cap", "max"],
+  ["market_cap_min", "market_cap_usd", "min"],
+  ["market_cap_max", "market_cap_usd", "max"],
   ["pe_max", "pe_ratio", "max"],
   ["pb_max", "pb_ratio", "max"],
   ["dividend_yield_min", "dividend_yield", "min"],
@@ -67,7 +67,12 @@ const SCREENER_FILTERS: [string, keyof ScreenerRow, "min" | "max"][] = [
 
 function screener(params: URLSearchParams): Response {
   const saved = snapshot["/v1/market/screener"] as { results: ScreenerRow[]; universe_size: number };
-  let rows = saved.results.filter((row) =>
+  const { rate: rupeesPerDollar } = snapshot["/v1/market/fx"] as { rate: number };
+  const universe = saved.results.map((row) => ({
+    ...row,
+    market_cap_usd: row.market_cap === null ? null : row.currency === "INR" ? row.market_cap / rupeesPerDollar : row.market_cap,
+  }));
+  let rows = universe.filter((row) =>
     SCREENER_FILTERS.every(([param, field, kind]) => {
       const raw = params.get(param);
       const limit = Number(raw);
@@ -77,7 +82,8 @@ function screener(params: URLSearchParams): Response {
       return kind === "min" ? value >= limit : value <= limit;
     })
   );
-  const sortBy = (params.get("sort_by") || "market_cap") as keyof ScreenerRow;
+  const requested = params.get("sort_by") || "market_cap";
+  const sortBy = (requested === "market_cap" ? "market_cap_usd" : requested) as keyof ScreenerRow;
   const direction = params.get("sort_desc") === "false" ? 1 : -1;
   rows = rows.sort((a, b) => {
     const [x, y] = [a[sortBy], b[sortBy]];
