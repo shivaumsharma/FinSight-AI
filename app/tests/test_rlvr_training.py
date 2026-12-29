@@ -3,7 +3,9 @@ two-step run on a tiny random model. No network; the tests that need trl skip wh
 
 import importlib.util
 import json
+import subprocess
 import sys
+import tarfile
 import threading
 from datetime import date
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -243,6 +245,15 @@ def test_kaggle_job_is_private_and_valid_python():
     assert meta["kernel_sources"] == ["me/finsight-grpo-check"]
     compile(script, "job.py", "exec")
     assert "STAGES, ENV = ['rollouts'], {'SEEDS': '1'}" in script
+
+
+def test_kaggle_bundle_has_linux_line_endings(tmp_path):
+    try:
+        kaggle_runs.bundle(tmp_path / "b.tar")
+    except (OSError, subprocess.CalledProcessError):
+        pytest.skip("needs a git checkout")
+    with tarfile.open(tmp_path / "b.tar") as tar:
+        assert b"\r" not in tar.extractfile("scripts/run_grpo_free.sh").read()
 
 
 # --- tracking and training, with the real trainer ---

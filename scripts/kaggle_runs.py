@@ -34,20 +34,19 @@ STAGES, ENV = {stages!r}, {env!r}
 OUT = "/kaggle/working"
 REPO = "/tmp/repo"
 
-found = glob.glob("/kaggle/input/**/bundle*", recursive=True)
-os.makedirs(REPO, exist_ok=True)
-for path in found:
-    if os.path.isdir(path):
-        shutil.copytree(path, REPO, dirs_exist_ok=True)
-    else:
-        subprocess.run(["tar", "xf", path, "-C", REPO], check=True)
+# Kaggle unpacks the uploaded archive itself.
+code = glob.glob("/kaggle/input/**/scripts/train_grpo.py", recursive=True)
+if not code:
+    sys.exit("code package not found: " + str(glob.glob("/kaggle/input/*/*")))
+shutil.copytree(os.path.dirname(os.path.dirname(code[0])), REPO, dirs_exist_ok=True)
 os.makedirs(OUT + "/grpo_runs", exist_ok=True)
 for path in glob.glob("/kaggle/input/**/grpo_runs", recursive=True):
     shutil.copytree(path, OUT + "/grpo_runs", dirs_exist_ok=True)
 
 env = dict(os.environ, RUNS=OUT + "/grpo_runs", PATH="/tmp/venv/bin:" + os.environ["PATH"], VIRTUAL_ENV="/tmp/venv",
            PYTHONPATH=REPO, MLFLOW_TRACKING_URI="sqlite:///" + OUT + "/mlflow.db", HF_HOME="/tmp/hf", **ENV)
-env.pop("PYTHONHOME", None)
+for name in ("PYTHONHOME", "UV_SYSTEM_PYTHON"):  # Kaggle sets the second, which makes uv skip the venv
+    env.pop(name, None)
 status = {{}}
 
 def run(name, command):
@@ -71,8 +70,14 @@ def kaggle(*args):
     subprocess.run(["kaggle", *args], check=True)
 
 
+def bundle(path):
+    """The committed files, with Linux line endings even when git on Windows converts them."""
+    subprocess.run(["git", "-c", "core.autocrlf=false", "-c", "core.eol=lf", "archive", "--format=tar", "-o", str(path), "HEAD", *FILES],
+                   cwd=REPO, check=True)
+
+
 def upload(user, folder):
-    subprocess.run(["git", "archive", "--format=tar", "-o", str(folder / "bundle.tar"), "HEAD", *FILES], cwd=REPO, check=True)
+    bundle(folder / "bundle.tar")
     meta = {"title": DATASET, "id": f"{user}/{DATASET}", "licenses": [{"name": "other"}]}
     (folder / "dataset-metadata.json").write_text(json.dumps(meta), encoding="utf-8")
     exists = subprocess.run(["kaggle", "datasets", "status", f"{user}/{DATASET}"], capture_output=True).returncode == 0
