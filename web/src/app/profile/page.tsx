@@ -437,8 +437,8 @@ function DeleteAccountSection({
     <div className="mt-10 rounded-lg border border-red-900/60 p-4">
       <p className="font-mono text-[10px] tracking-wide text-danger">DANGER ZONE</p>
       <p className="mt-1.5 text-xs leading-relaxed text-dim">
-        Permanently deletes your account and every report, watchlist item, and notification
-        subscription tied to it. This cannot be undone.
+        Permanently deletes your account, reports, chat history, portfolio, simulated orders, alerts, and
+        watchlist. This cannot be undone.
       </p>
 
       {!expanded ? (
