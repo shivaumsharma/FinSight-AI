@@ -52,6 +52,8 @@ Run the tests with `pytest app/tests/`.
 ## More detail
 
 - [Full project write-up](docs/DETAILS.md): every feature, the architecture, deployment and screenshots.
+- [Five real bugs written up as support tickets](docs/support/TICKETS.md), with a [triage and escalation SOP](docs/support/SOP.md).
+- [User acceptance test for the Screener](docs/uat/SCREENER.md): 10 cases and a sign-off sheet, not yet run.
 - [How it was evaluated](EVALUATION.md): the accuracy method, the backtests and what didn't work.
 
 Built by Shivaum Shekhar Sharma. Assisted by Claude.

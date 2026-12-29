@@ -117,7 +117,7 @@ Every tool reads from and writes to one shared `ResearchContext` object. The pla
 | Caching | Redis — content-addressed for valuation/narrative output, TTL-only for statement fetches; degrades to a no-op if unreachable |
 | Report output | reportlab (downloadable PDF) |
 | Deployment | Vercel (frontend, saved-data demo). The API ran on AWS Elastic Beanstalk (Terraform-defined) behind CloudFront and is now switched off; Google Cloud Run, Railway and a plain DigitalOcean droplet (`infra/digitalocean_droplet_setup.sh`) are supported as alternatives |
-| Testing / CI | pytest (1,171 test functions, 69 files), GitHub Actions with failure-annotation diagnostics |
+| Testing / CI | pytest (1,278 test functions, 78 files), GitHub Actions with failure-annotation diagnostics |
 
 ---
 
@@ -139,7 +139,7 @@ Autonomous_Financial_Research_Agent/
 │   ├── rag/                    # Chunking, embeddings, ChromaDB, report generation
 │   ├── reasoning/               # Market movers, model consensus, backtest stats
 │   ├── reporting/               # Report/PDF building, news, institutional ratings
-│   ├── tests/                  # 1,171 tests across 69 files
+│   ├── tests/                  # 1,278 test functions across 78 files
 │   ├── tools/                  # Agent tools (market, valuation, RAG, sentiment, ...)
 │   ├── training/                # GRPO / RLVR fine-tuning pipeline
 │   ├── utils/
@@ -289,7 +289,7 @@ The script prints exactly what's still needed afterward (filling in real `.env` 
 
 ## Testing & Quality
 
-1,171 test functions across 69 files, covering the recommendation engine, valuation pipeline, auth, RAG retrieval, the job queue's concurrency behavior, every external API client (SEC EDGAR, NSE India, Sarvam, Finnhub), and the full HTTP API surface — run via `pytest app/tests/`. CI runs on every push via GitHub Actions, with pytest failures re-emitted as annotations so a break is diagnosable from the Checks API without needing repo sign-in.
+1,278 test functions across 78 files, covering the recommendation engine, valuation pipeline, auth, RAG retrieval, the job queue's concurrency behavior, every external API client (SEC EDGAR, NSE India, Sarvam, Finnhub), and the full HTTP API surface — run via `pytest app/tests/`. CI runs on every push via GitHub Actions, with pytest failures re-emitted as annotations so a break is diagnosable from the Checks API without needing repo sign-in.
 
 ---
 
