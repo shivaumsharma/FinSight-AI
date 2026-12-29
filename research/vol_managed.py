@@ -1,4 +1,4 @@
-"""vol_managed.py -- RESEARCH SANDBOX. A2 of the ALTERNATIVES PRE-REGISTRATION in SPRINT_TRACKER.md, exactly as written."""
+"""vol_managed.py -- RESEARCH SANDBOX. A2 of the ALTERNATIVES PRE-REGISTRATION in SPRINT_TRACKER.md (repo history, 95c171bf9f), exactly as written."""
 import warnings
 import numpy as np, pandas as pd, yfinance as yf
 warnings.filterwarnings("ignore")

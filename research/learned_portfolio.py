@@ -23,7 +23,7 @@ from scipy.stats import kurtosis, norm, skew
 
 warnings.filterwarnings("ignore")
 DATA = Path(__file__).resolve().parent / "data"
-N_TRIALS = 33          # every variant counted in SPRINT_TRACKER.md at the time of this analysis
+N_TRIALS = 33          # every variant counted in SPRINT_TRACKER.md (repo history, 95c171bf9f) at the time of this analysis
 EULER = 0.5772156649
 PERIODS_PER_YEAR = 4
 

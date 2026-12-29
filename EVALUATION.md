@@ -410,7 +410,7 @@ Two further tests in the same sprint also found nothing: five classic factors (1
 
 **What this changes about the product claim:** FinSight is a transparent, auditable valuation-and-research tool whose own evaluation says plainly that its Buy/Hold/Sell score has no demonstrated return-predictive edge over equal-weight ownership. It does not claim otherwise, and the generated reports already carry the canonical accuracy number and a not-investment-advice disclaimer. The contribution is the evaluation discipline (point-in-time data, sealed holdout, pre-registered pass lines, trial counting), not a return claim.
 
-**Reproduce:** the sandbox is in `research/` on branch `research/returns-sprint` (`edgar_pit.py` → `prices.py` → `pit_composite.py run` → `pit_composite_ic.py`; `why_composite_fails.py`, `fix_candidates.py`); every pre-registration and result is in `SPRINT_TRACKER.md`.
+**Reproduce:** the sandbox is in `research/` on branch `research/returns-sprint` (`edgar_pit.py` → `prices.py` → `pit_composite.py run` → `pit_composite_ic.py`; `why_composite_fails.py`, `fix_candidates.py`); every pre-registration and result is in the sprint log, [`SPRINT_TRACKER.md`](https://github.com/shivaumsharma/FinSight-AI/blob/95c171bf9f9b3b48badb51051766434b6e40a26a/SPRINT_TRACKER.md), kept in the repo history.
 
 **Reproduce:** `python scripts/walkforward_backtest.py [--top-n N | --strategy rank_tilt]` (equity curve/holdings/trade log); `python scripts/composite_score_ic_analysis.py` (IC/decile CSVs behind findings 1 and 3).
 

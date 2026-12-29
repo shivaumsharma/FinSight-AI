@@ -1,6 +1,6 @@
 """
 holdout_run.py -- RESEARCH SANDBOX. The ONE-SHOT sealed-holdout test of the frozen learned model, implemented exactly as the
-"SEALED HOLDOUT -- PRE-REGISTRATION" in SPRINT_TRACKER.md (committed before this file was run).
+"SEALED HOLDOUT -- PRE-REGISTRATION" in SPRINT_TRACKER.md (repo history, 95c171bf9f) (committed before this file was run).
 
   python research/holdout_run.py score   # compute the production model's scores for the 4 holdout dates (inputs only, no results)
   python research/holdout_run.py eval    # apply the FROZEN model and evaluate by the pre-registered rule (consumes the holdout)

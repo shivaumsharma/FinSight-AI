@@ -1,4 +1,4 @@
-"""g3_round2.py -- RESEARCH SANDBOX. Scores the G3 ROUND-2 PRE-REGISTRATION in SPRINT_TRACKER.md exactly."""
+"""g3_round2.py -- RESEARCH SANDBOX. Scores the G3 ROUND-2 PRE-REGISTRATION in SPRINT_TRACKER.md (repo history, 95c171bf9f) exactly."""
 import sys, warnings
 from pathlib import Path
 import numpy as np, pandas as pd

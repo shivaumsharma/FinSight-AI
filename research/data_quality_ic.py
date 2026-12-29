@@ -1,5 +1,5 @@
 """
-data_quality_ic.py -- RESEARCH SANDBOX. Pre-registered in SPRINT_TRACKER.md ("FIX 1").
+data_quality_ic.py -- RESEARCH SANDBOX. Pre-registered in SPRINT_TRACKER.md (repo history, 95c171bf9f) ("FIX 1").
 
 Does the learned 4-quarter model rank worse where its inputs are incomplete? Per stock-date, completeness = all 16 base
 features present before filling. Mean rank IC (4-quarter) of each bucket per date, and the paired difference.

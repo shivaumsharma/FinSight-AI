@@ -1,7 +1,7 @@
 """
 edgar_pit.py -- RESEARCH SANDBOX (not production code; nothing in app/ imports this).
 
-P1 of SPRINT_TRACKER.md: pull SEC EDGAR XBRL "company facts" for the FinSight
+P1 of SPRINT_TRACKER.md (repo history, 95c171bf9f): pull SEC EDGAR XBRL "company facts" for the FinSight
 universe and keep a compact set of core line items WITH their original filing
 dates, so any later analysis can ask "what did an investor actually know on
 date T?" instead of using yfinance's restated, 5-year-limited statements.

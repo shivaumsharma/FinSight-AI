@@ -1,7 +1,7 @@
 """
 pit_composite.py -- RESEARCH SANDBOX (not production code; nothing in app/ or scripts/ is modified).
 
-P2b of SPRINT_TRACKER.md: run the UNCHANGED production scorer
+P2b of SPRINT_TRACKER.md (repo history, 95c171bf9f): run the UNCHANGED production scorer
 (scripts/phase2_backtest._score_ticker_at_date -> DCF + relative valuation -> composite_score)
 on EDGAR as-filed statements instead of yfinance's restated, ~5-year statements, so the
 composite's IC can be measured over 2012-2025 instead of nine quarters.

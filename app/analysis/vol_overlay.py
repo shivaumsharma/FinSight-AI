@@ -6,7 +6,7 @@ is high, never more than 100%.
 
     suggested_exposure = min(1, target_vol / realised_vol)
 
-Evidence (SPRINT_TRACKER.md, A2; S&P 500 2007-2025): max drawdown cut 39%
+Evidence (SPRINT_TRACKER.md (repo history, 95c171bf9f), A2; S&P 500 2007-2025): max drawdown cut 39%
 (2007-15) and 23% (2016-25), but no Sharpe gain in 2016-25. It is drawdown
 protection, not a return forecast. Pure functions: the caller supplies prices.
 """

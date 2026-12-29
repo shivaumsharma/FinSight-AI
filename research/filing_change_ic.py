@@ -1,7 +1,7 @@
 """
 filing_change_ic.py -- RESEARCH SANDBOX (not production code).
 
-P4 of SPRINT_TRACKER.md, implemented EXACTLY as pre-registered there. Do not change a
+P4 of SPRINT_TRACKER.md (repo history, 95c171bf9f), implemented EXACTLY as pre-registered there. Do not change a
 definition after seeing a result; add a new, counted trial instead.
 
 Signal: new_sentence_fraction of Item 1A vs the same company's previous 10-K.

@@ -1,7 +1,7 @@
 """
 factor_ic.py -- RESEARCH SANDBOX (not production code).
 
-P3 of SPRINT_TRACKER.md, implemented EXACTLY as pre-registered there (definitions,
+P3 of SPRINT_TRACKER.md (repo history, 95c171bf9f), implemented EXACTLY as pre-registered there (definitions,
 dates, pass lines). Do not change a definition after seeing a result; add a new,
 counted trial instead.
 

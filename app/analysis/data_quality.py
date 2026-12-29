@@ -3,7 +3,7 @@ data_quality.py
 
 How complete the inputs behind one report are, shown beside the rating. Display-only: it never changes the
 recommendation. `no_view` flags reports with too little input data. It is a disclosure, not an accuracy filter:
-the pre-registered test (SPRINT_TRACKER.md, "FIX 1") found no accuracy difference by completeness.
+the pre-registered test (SPRINT_TRACKER.md (repo history, 95c171bf9f), "FIX 1") found no accuracy difference by completeness.
 """
 
 from typing import Any, Dict, Optional

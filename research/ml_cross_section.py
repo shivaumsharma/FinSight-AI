@@ -1,4 +1,4 @@
-"""ml_cross_section.py -- RESEARCH SANDBOX. A1 of the ALTERNATIVES PRE-REGISTRATION in SPRINT_TRACKER.md, exactly as written:
+"""ml_cross_section.py -- RESEARCH SANDBOX. A1 of the ALTERNATIVES PRE-REGISTRATION in SPRINT_TRACKER.md (repo history, 95c171bf9f), exactly as written:
 walk-forward learned cross-sectional model on the EDGAR panel. No tuning; two fixed models."""
 import sys
 import warnings

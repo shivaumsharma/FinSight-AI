@@ -1,5 +1,5 @@
 """
-sue_ic.py -- RESEARCH SANDBOX. Scores the SUE PRE-REGISTRATION in SPRINT_TRACKER.md exactly.
+sue_ic.py -- RESEARCH SANDBOX. Scores the SUE PRE-REGISTRATION in SPRINT_TRACKER.md (repo history, 95c171bf9f) exactly.
 
 SUE = (EPS_q - EPS_{q-4}) / std of the last 8 year-over-year EPS changes (>= 6 needed), stamped with the filing date.
 At each quarter-end T, a company's SUE is its latest one filed before T and within the previous 100 days.

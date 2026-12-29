@@ -1,7 +1,7 @@
 """
 pit_panel.py -- RESEARCH SANDBOX (not production code).
 
-P1 of SPRINT_TRACKER.md, step 2: answer "what did an investor know on date T?"
+P1 of SPRINT_TRACKER.md (repo history, 95c171bf9f), step 2: answer "what did an investor know on date T?"
 from the EDGAR facts built by edgar_pit.py, and measure how much yfinance's
 restated numbers differ from what was originally reported.
 
