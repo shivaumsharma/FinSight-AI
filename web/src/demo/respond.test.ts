@@ -93,6 +93,15 @@ it("filters, sorts and limits the screener", async () => {
   expect([...pes].sort((a, b) => a - b)).toEqual(pes);
 });
 
+it("compares the screener's market caps in dollars", async () => {
+  const { body } = await get("/v1/market/screener?limit=500");
+  const order = body.results.map((r: { ticker: string }) => r.ticker);
+  expect(order[0]).toBe("AAPL");
+  expect(order.indexOf("RELIANCE.NS")).toBeLessThan(order.indexOf("BAJFINANCE.NS"));
+  const big = (await get("/v1/market/screener?market_cap_min=1000000000000")).body.results;
+  expect(big.map((r: { currency: string }) => r.currency)).not.toContain("INR");
+});
+
 it("refuses writes and unknown data without throwing", async () => {
   expect((await post("/v1/orders", { ticker: "AAPL" })).status).toBe(403);
   expect((await demoResponse(`${API}/v1/watchlist/AAPL`, { method: "DELETE" })).status).toBe(403);

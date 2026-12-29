@@ -6,12 +6,12 @@ import AddToWatchlistButton from "./AddToWatchlistButton";
 import LoadError from "./LoadError";
 import ListSkeleton from "./ListSkeleton";
 import { currencySymbol } from "@/lib/currency";
-import { fmtCompactNumber } from "@/lib/stockFormat";
+import { fmtCompactMoney, fmtCompactNumber } from "@/lib/stockFormat";
 import type { ScreenerData, ScreenerFilters, ScreenerRow } from "@/lib/types";
 import { formatNumber, formatPercent, formatPrice } from "@/lib/numberFormat";
 
 const SORT_OPTIONS: { value: string; label: string }[] = [
-  { value: "market_cap", label: "Market Cap" },
+  { value: "market_cap", label: "Market Cap ($)" },
   { value: "change_pct", label: "Day Change" },
   { value: "pe_ratio", label: "P/E" },
   { value: "pb_ratio", label: "P/B" },
@@ -22,8 +22,8 @@ const SORT_OPTIONS: { value: string; label: string }[] = [
 type FilterField = keyof ScreenerFilters;
 
 const FILTER_FIELDS: { field: FilterField; label: string; placeholder: string }[] = [
-  { field: "market_cap_min", label: "MARKET CAP MIN", placeholder: "e.g. 1000000000" },
-  { field: "market_cap_max", label: "MARKET CAP MAX", placeholder: "no limit" },
+  { field: "market_cap_min", label: "MARKET CAP MIN ($)", placeholder: "e.g. 1000000000" },
+  { field: "market_cap_max", label: "MARKET CAP MAX ($)", placeholder: "no limit" },
   { field: "pe_max", label: "P/E MAX", placeholder: "e.g. 25" },
   { field: "pb_max", label: "P/B MAX", placeholder: "e.g. 5" },
   { field: "dividend_yield_min", label: "DIV YIELD MIN %", placeholder: "e.g. 1" },
@@ -70,7 +70,7 @@ function ScreenerRowCard({ row }: { row: ScreenerRow }) {
         </div>
       </div>
       <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[10px] text-dim">
-        <span>MCAP {row.market_cap !== null ? fmtCompactNumber(row.market_cap) : "--"}</span>
+        <span>MCAP {row.market_cap_usd !== null ? fmtCompactMoney(row.market_cap_usd, "$") : "--"}</span>
         <span>P/E {row.pe_ratio !== null ? formatNumber(row.pe_ratio, 1) : "--"}</span>
         <span>P/B {row.pb_ratio !== null ? formatNumber(row.pb_ratio, 1) : "--"}</span>
         <span>DIV {row.dividend_yield !== null ? formatPercent(row.dividend_yield) : "--"}</span>
