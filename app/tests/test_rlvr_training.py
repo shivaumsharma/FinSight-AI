@@ -3,6 +3,7 @@ two-step run on a tiny random model. No network; the tests that need trl skip wh
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 import tarfile
@@ -244,7 +245,20 @@ def test_kaggle_job_is_private_and_valid_python():
     assert meta["is_private"] == "true" and meta["machine_shape"] == "NvidiaTeslaT4"
     assert meta["kernel_sources"] == ["me/finsight-grpo-check"]
     compile(script, "job.py", "exec")
-    assert "STAGES, ENV = ['rollouts'], {'SEEDS': '1'}" in script
+    assert "STAGES, ENV, HOURS = ['rollouts'], {'SEEDS': '1'}, 11.5" in script
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs bash")
+def test_sweep_plan_runs_every_pair_even_if_one_fails(tmp_path):
+    fake = tmp_path / "torchrun"
+    fake.write_text('#!/bin/bash\necho "$@" >> "$RUNS/calls"\n[[ "$*" != *rollouts_32_s0* ]]\n', newline="\n")
+    fake.chmod(0o755)
+    script = Path(kaggle_runs.__file__).with_name("run_grpo_free.sh")
+    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "RUNS": str(tmp_path), "PLAN": "32:0 2:1"}
+    result = subprocess.run(["bash", str(script), "rollouts"], env=env, capture_output=True)
+    calls = (tmp_path / "calls").read_text().splitlines()
+    assert result.returncode == 1
+    assert ["--num-generations 32 --seed 0" in calls[0], "--num-generations 2 --seed 1" in calls[1], len(calls)] == [True, True, 2]
 
 
 def test_kaggle_bundle_has_linux_line_endings(tmp_path):

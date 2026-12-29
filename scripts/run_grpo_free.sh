@@ -10,6 +10,7 @@ MODEL=${MODEL:-Qwen/Qwen2.5-1.5B-Instruct}
 GPUS=${GPUS:-"1 2"}
 SEEDS=${SEEDS:-"0 1 2"}
 ROLLOUTS=${ROLLOUTS:-"2 8 16 32"}
+PLAN=${PLAN:-}  # "rollouts:seed" pairs, e.g. "32:0 2:1", instead of every ROLLOUTS x SEEDS
 RUNS=${RUNS:-scripts/grpo_runs}
 MICRO=${MICRO:-8}
 LR=${LR:-1e-5}
@@ -29,12 +30,14 @@ train() {  # name gpus rollouts seed [extra flags]
 }
 
 sweep() {
-  local s n pilot="$RUNS/pilot_lr$LR"
+  local s n pair failed=0 pilot="$RUNS/pilot_lr$LR"
   if [ -f "$pilot/rollout_summary.json" ] && [ ! -d "$RUNS/rollouts_16_s0" ]; then  # same settings, no need to repeat
     cp -r "$pilot" "$RUNS/rollouts_16_s0"
     sed -i 's/"run_name": "[^"]*"/"run_name": "rollouts_16_s0"/' "$RUNS/rollouts_16_s0/summary.json"
   fi
-  for s in $SEEDS; do for n in $ROLLOUTS; do train "rollouts_${n}_s$s" "$MOST" "$n" "$s"; done; done
+  [ -n "$PLAN" ] || for s in $SEEDS; do for n in $ROLLOUTS; do PLAN+=" $n:$s"; done; done
+  for pair in $PLAN; do train "rollouts_${pair%:*}_s${pair#*:}" "$MOST" "${pair%:*}" "${pair#*:}" || failed=1; done
+  return $failed
 }
 
 serve_and_score() {

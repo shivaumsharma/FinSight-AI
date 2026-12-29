@@ -8,6 +8,7 @@ Log in once with `kaggle auth login`. GPU and internet need a phone-verified Kag
     python scripts/kaggle_runs.py start USER check                  # then: scaling, rollouts, serve
     python scripts/kaggle_runs.py start USER rollouts --name seed1 --env "SEEDS=1"
     python scripts/kaggle_runs.py start USER serve --after check seed1
+    python scripts/kaggle_runs.py start USER rollouts serve --name a --env "PLAN=2:0 32:1"   # trains, then scores
     python scripts/kaggle_runs.py fetch USER check
 """
 
@@ -28,9 +29,11 @@ FILES = [
 ]
 
 # Runs on Kaggle. A failed stage is recorded in status.json and the finished runs are still kept.
+# Training stops early enough to leave time for "serve", because Kaggle may drop the output of a session it cuts off.
 JOB = '''
 import glob, json, os, shutil, subprocess, sys, time
-STAGES, ENV = {stages!r}, {env!r}
+STAGES, ENV, HOURS = {stages!r}, {env!r}, {hours!r}
+STARTED = time.time()
 OUT = "/kaggle/working"
 REPO = "/tmp/repo"
 
@@ -61,7 +64,10 @@ ok = run("install", "nvidia-smi && pip install -q uv && uv venv -q --python 3.12
          "uv pip install -q -r requirements-train.txt pandas numpy yfinance requests scikit-learn xgboost rapidfuzz python-dotenv && "
          "uv pip freeze | grep -iE '^(torch|trl|vllm|deepspeed|transformers|peft)==' | tee " + OUT + "/versions.txt")
 for stage in STAGES:
-    ok = ok and run(stage, "bash scripts/run_grpo_free.sh " + stage)
+    keep = 1.5 if "serve" in STAGES and stage != "serve" else 0.1  # hours
+    left = int(STARTED + (HOURS - keep) * 3600 - time.time())
+    if ok and left > 0:  # a failed or cut-off stage does not stop "serve" from scoring the finished runs
+        run(stage, f"timeout -k 60 {{left}} bash scripts/run_grpo_free.sh {{stage}}")
 print(json.dumps(status, indent=1))
 '''
 
@@ -87,7 +93,7 @@ def upload(user, folder):
         kaggle("datasets", "create", "-p", str(folder))
 
 
-def job(user, name, stages, env, after):
+def job(user, name, stages, env, after, hours=11.5):
     """(kernel metadata, script) for one Kaggle session."""
     slug = f"finsight-grpo-{name}"
     meta = {
@@ -96,7 +102,7 @@ def job(user, name, stages, env, after):
         "dataset_sources": [f"{user}/{DATASET}"], "competition_sources": [], "model_sources": [],
         "kernel_sources": [f"{user}/finsight-grpo-{a}" for a in after],
     }
-    return meta, JOB.format(stages=stages, env=env)
+    return meta, JOB.format(stages=stages, env=env, hours=hours)
 
 
 def main(argv=None):
@@ -120,7 +126,8 @@ def main(argv=None):
     try:
         if args.action == "upload":
             return upload(args.user, folder)
-        meta, script = job(args.user, args.name or args.stages[0], args.stages, dict(e.split("=", 1) for e in args.env), args.after)
+        env = dict(e.split("=", 1) for e in args.env)
+        meta, script = job(args.user, args.name or args.stages[0], args.stages, env, args.after, args.hours)
         (folder / "kernel-metadata.json").write_text(json.dumps(meta), encoding="utf-8")
         (folder / "job.py").write_text(script, encoding="utf-8", newline="\n")
         kaggle("kernels", "push", "-p", str(folder), "--accelerator", "NvidiaTeslaT4", "--timeout", str(int(args.hours * 3600)))
