@@ -448,6 +448,89 @@ The gap this whole investigation was chasing is now nearly closed -- mega-caps m
 
 ---
 
+## 11. Verdict model fine-tune (GRPO and SFT)
+
+A research track, separate from the recommendation engine. It trains a small language model to answer Buy, Hold or Sell. **Result: many-rollout GRPO beat its own untrained base on accuracy, but only by changing how often it gives each answer. It did not learn to pick stocks, and it stays far below always answering Buy.**
+
+Setup: Qwen2.5-1.5B with LoRA, 1,084 training prompts, one epoch, two free Kaggle T4 GPUs, DeepSpeed ZeRO-3, vLLM rollouts. Method and commands: [docs/GRPO_TRAINING.md](docs/GRPO_TRAINING.md).
+
+### Rollouts per prompt
+
+911 held-out companies, one row each, returns measured after every training return had ended. Mean of three seeds:
+
+| Rollouts | Prompts with mixed rewards | Reward variance per prompt | Accuracy | Same answers shuffled | Balanced accuracy | Hours per run |
+|---:|---:|---:|---:|---:|---:|---:|
+| 2 | 28% | 0.069 | 24.1% | 24.1% | 33.8% | 0.4 |
+| 8 | 62% | 0.107 | 28.7% | 28.9% | 34.3% | 1.2 |
+| 16 | 80% | 0.122 | 28.9% | 29.2% | 33.9% | 1.8 |
+| 32 | 90% | 0.123 | 31.1% | 31.1% | 34.3% | 3.1 |
+| Base model | | | 22.8% | 22.2% | 35.1% | |
+| Always answer Buy | | | 60.4% | 60.4% | 33.3% | |
+
+![Held-out accuracy by rollouts per prompt](docs/grpo_rollouts.png)
+
+"Same answers shuffled" deals a model's own answers to the companies at random. Accuracy matches it at every setting, and balanced accuracy stays near the 33.3% that any fixed answer gets. So more rollouts did fix the sparse reward, and accuracy did rise, but the rise comes from saying Hold less often (Hold was right for only 13% of these companies).
+
+All settings use the same number of steps, so 32 rollouts also means 16 times as many samples as 2. The learning rate (1e-5 over 1e-4) was chosen on the validation set with 16 rollouts and one seed.
+
+### Best checkpoint against the base
+
+Chosen on the 240 validation rows only: 32 rollouts, seed 1. Differences are paired, with a bootstrap over companies.
+
+| Set | Base | GRPO | Difference (95% interval) | Always Buy |
+|---|---:|---:|---|---:|
+| Validation, 240 | 35.4% | 41.7% | +6.2 (-0.4 to +13.5) | 50.0% |
+| Held-out, 911 | 22.8% | 32.6% | +9.8 (+6.5 to +13.2) | 60.4% |
+| Held-out, 117 | 15.4% | 32.5% | +17.1 (+7.1 to +27.5) | 59.8% |
+
+On the 911 companies its accuracy is 1.0 point above its own shuffled answers (95% interval -1.7 to +3.6), so no stock-picking skill is shown. Its Buy calls were right 60% of the time, the same as buying everything.
+
+### Against the earlier 7B results, same 117 rows
+
+| Model | Correct | Accuracy | 95% interval |
+|---|---:|---:|---|
+| 1.5B base | 18 | 15.4% | 10.0% to 23.0% |
+| 1.5B GRPO, best checkpoint | 38 | 32.5% | 24.7% to 41.4% |
+| 7B base | 47 | 40.2% | 31.7% to 49.2% |
+| 7B SFT | 51 | 43.6% | 34.9% to 52.6% |
+| Always answer Buy | 70 | 59.8% | 50.8% to 68.3% |
+
+**The new model is no better than the 40.2% base or the 43.6% SFT; it scores lower than both.** It is also a much smaller model, so this does not say what the same training would do for the 7B one.
+
+The 7B SFT is not shown to be better than its base either, and it was trained with two flaws found on 2026-12-28:
+
+- **Overlap.** Training returns covered the same months as the held-out set. 62 of the 117 rows are companies also trained on, and copying the company's training label is right on 50 of those 62.
+- **Prompt format.** Training used bare text, evaluation used the chat format.
+
+Both are fixed for the 1.5B runs.
+
+### Scaling, 1.5B with 16 rollouts
+
+| GPUs | Tokens per second | Speedup | Efficiency | Minutes per epoch | GPU use |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 800 | 1.00x | 100% | 171 | 88% |
+| 2 | 1,236 | 1.54x | 77% | 111 | 82% |
+
+From 12-step runs. There is no 4 GPU row, because the free machines have two.
+
+### Serving with vLLM, one T4, 117 requests
+
+| Requests at once | Base p50 / p95 | GRPO p50 / p95 | Base tokens per second | GRPO tokens per second |
+|---:|---|---|---:|---:|
+| 1 | 1.4 s / 2.7 s | 2.5 s / 4.2 s | 62 | 27 |
+| 8 | 1.7 s / 3.4 s | 2.9 s / 4.5 s | 396 | 186 |
+| 32 | 3.7 s / 7.9 s | 6.0 s / 9.2 s | 652 | 328 |
+
+The GRPO model is served as a LoRA adapter, which is about half as fast here. Merging the adapter into the model should remove that cost; not tested.
+
+### A scoring mistake, found and fixed
+
+The first scores marked bold answers such as `**Verdict:** Hold` as unreadable. That hit the base model hardest (151 of 911 answers) and would have shown a gain of 13.8 points instead of 9.8. All saved answers were scored again with a reader that accepts bold text, and every table above uses it. The training reward kept the strict format, so part of what GRPO learned is simply to write the line as asked. The earlier 7B scores are not affected: all 117 of their answers were readable.
+
+**Cost:** $0, 25.0 of Kaggle's 30 free GPU hours for the week, including the checks and the learning rate pilot.
+
+---
+
 ## Resume-ready framing
 
 Numbers that survive a follow-up question are worth more than a single flattering percentage. Suggested framing, in that spirit:

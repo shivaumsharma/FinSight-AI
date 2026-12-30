@@ -30,6 +30,7 @@ from typing import Any, Dict, Optional
 VALID_VERDICTS = ("Buy", "Hold", "Sell")
 
 _VERDICT_LINE_RE = re.compile(r"Verdict:\s*(Buy|Hold|Sell)\b", re.IGNORECASE)
+_ANY_VERDICT_RE = re.compile(r"Verdict[\s*_:]*(Buy|Hold|Sell)\b", re.IGNORECASE)
 
 _INSTRUCTIONS = """You are an equity research analyst. Based ONLY on the facts below, decide \
 whether this stock is a Buy, Hold, or Sell.
@@ -114,3 +115,10 @@ def parse_verdict(completion: str) -> Optional[str]:
     # intended as the answer, matching the format instructed in the
     # prompt (one line, at the end).
     return matches[-1].capitalize()
+
+
+def read_verdict(completion: str) -> Optional[str]:
+    """Like parse_verdict, but also accepts markdown such as "**Verdict:** Hold". For scoring answers, so a model
+    is not marked wrong for bold text. The training reward stays strict."""
+    matches = _ANY_VERDICT_RE.findall(completion or "")
+    return matches[-1].capitalize() if matches else None

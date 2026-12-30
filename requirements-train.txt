@@ -17,11 +17,18 @@
 # 2-step smoke test on a tiny model.
 
 torch
-transformers>=4.46
+transformers>=4.56
 accelerate
 datasets
-trl>=0.12
+trl>=1.9
 peft
 bitsandbytes
 sentencepiece
 huggingface_hub
+mlflow
+matplotlib
+
+# Multi-GPU and fast rollouts, Linux only. vLLM 0.35 dropped its own Qwen2 code, and its replacement
+# crashes while DeepSpeed ZeRO-3 is active.
+deepspeed; sys_platform == "linux"
+vllm>=0.23,<0.35; sys_platform == "linux"

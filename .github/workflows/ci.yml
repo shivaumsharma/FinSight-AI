@@ -51,6 +51,24 @@ jobs:
           fi
           exit $exit_code
 
+  # The GRPO trainer for real, two steps on a tiny random model. Separate so the main job stays free of torch.
+  training-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install training dependencies
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install "trl>=1.9" "peft>=0.18" "transformers>=4.56" datasets accelerate pandas numpy yfinance requests scikit-learn xgboost rapidfuzz python-dotenv pytest
+
+      - name: Run training tests
+        run: pytest app/tests/test_rlvr_training.py --tb=short
+
   lint:
     runs-on: ubuntu-latest
     steps:
