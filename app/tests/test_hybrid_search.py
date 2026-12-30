@@ -1,20 +1,11 @@
 """Unit tests for BM25, rank fusion and the hybrid path. The vector store runs on a fake Chroma collection."""
 
-import importlib.util
 import json
-import sys
 import types
 from pathlib import Path
 
+import model_stubs  # noqa: F401
 import pytest
-
-# Same stand-ins as test_rag.py: CI does not install the model stack.
-if importlib.util.find_spec("chromadb") is None:
-    sys.modules.setdefault("chromadb", types.ModuleType("chromadb"))
-if importlib.util.find_spec("sentence_transformers") is None:
-    fake_st = types.ModuleType("sentence_transformers")
-    fake_st.SentenceTransformer = object
-    sys.modules.setdefault("sentence_transformers", fake_st)
 
 from app.evaluation.retrieval_labels import QUERIES, RELEVANT_BY_QUERY, RELEVANT_CHUNKS_BY_QUERY
 from app.rag.chroma_store import ChromaVectorStore

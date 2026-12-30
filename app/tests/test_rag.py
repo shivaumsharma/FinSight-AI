@@ -15,33 +15,10 @@ network access and belongs in CI -- no longer --ignore'd in
 .github/workflows/ci.yml.
 """
 
-import importlib.util
-import sys
 import threading
 import time
-import types
 
-# app/rag/chroma_store.py imports chromadb and sentence_transformers at
-# MODULE level (transitively pulled in by `from app.rag.rag_pipeline
-# import RAGPipeline` below), even though this file never constructs a
-# real ChromaVectorStore -- every test here replaces it with a fake via
-# _build_pipeline. Those two packages are deliberately NOT in this
-# project's lightweight CI dependency list (see ci.yml's own
-# extensive comment on why: keeping torch/chromadb out keeps CI fast
-# and network-independent), so importing them for real here would
-# either break CI collection or force CI to grow multi-GB heavier for
-# a module this file already fully mocks around. Install minimal fake
-# stand-ins ONLY if the real packages genuinely aren't installed (a
-# normal dev machine with the full stack still gets the real ones,
-# unchanged) -- just enough surface for chroma_store.py's own import
-# statements to succeed; the actual objects are never touched, since
-# ChromaVectorStore itself is mocked out below.
-if importlib.util.find_spec("chromadb") is None:
-    sys.modules["chromadb"] = types.ModuleType("chromadb")
-if importlib.util.find_spec("sentence_transformers") is None:
-    fake_st = types.ModuleType("sentence_transformers")
-    fake_st.SentenceTransformer = object
-    sys.modules["sentence_transformers"] = fake_st
+import model_stubs  # noqa: F401
 
 from app.rag import rag_pipeline as rag_pipeline_module
 from app.rag.rag_pipeline import RAGPipeline

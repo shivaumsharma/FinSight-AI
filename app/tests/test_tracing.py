@@ -3,6 +3,7 @@
 import json
 import threading
 
+import model_stubs  # noqa: F401
 import pytest
 import requests
 
