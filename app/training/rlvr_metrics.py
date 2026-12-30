@@ -34,12 +34,15 @@ def score(rows: List[dict]) -> dict:
     recalls = [
         sum(is_correct(r) for r, t in zip(rows, truth) if t == v) / truth.count(v) for v in VERDICTS if v in truth
     ]
+    predicted = {v: sum(r["verdict"] == v for r in rows) for v in VERDICTS}
     return {
         "n": n, "correct": correct, "accuracy": correct / n, "ci95": wilson_interval(correct, n),
         "always_buy": truth.count("Buy") / n,
         "balanced_accuracy": sum(recalls) / len(recalls),  # always one answer scores 1/3, whatever the market did
         "unreadable": sum(r["verdict"] is None for r in rows),
-        "predicted": {v: sum(r["verdict"] == v for r in rows) for v in VERDICTS},
+        # what the same answers would score if they were dealt to the companies at random
+        "shuffled_accuracy": sum(predicted[v] * truth.count(v) for v in VERDICTS) / n**2,
+        "predicted": predicted,
         "actual": {v: truth.count(v) for v in VERDICTS},
     }
 

@@ -21,6 +21,17 @@ An AI agent for equity research. Ask about a listed company and it plans which t
 - Moving the local model to llama.cpp cut report writing from about 257 seconds to about 65 seconds on the same machine.
 - Over 1,000 automated tests run on every push.
 
+## Training experiment
+
+I also trained a small language model (Qwen2.5 1.5B) with reinforcement learning to answer Buy, Hold or Sell. It ran on two free Kaggle GPUs with DeepSpeed and vLLM, and is not used in the reports.
+
+- Trying 32 answers per question instead of 2 raised the share of questions the model could learn from, from 28% to 90%.
+- Two GPUs trained 1.54 times as fast as one.
+- On 911 test companies, accuracy rose from 22.8% to 32.6%. Always answering Buy scores 60.4%.
+- The gain came from saying Hold less often, not from picking better stocks. It is also no better than my earlier 7B model (32.5% against 43.6% on the same 117 examples).
+
+The full numbers are in [section 11 of the evaluation](EVALUATION.md#11-verdict-model-fine-tune-grpo-and-sft).
+
 ## How it works
 
 | Part | Built with |

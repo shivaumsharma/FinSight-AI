@@ -2,13 +2,13 @@
 
 A research track, separate from the reports the app writes. It fine-tunes Qwen2.5 to call Buy, Hold or Sell and rewards it when the stock's next 12 months agree.
 
-**Status (2026-12-28):** the data and code are ready and tested on CPU and on a laptop GPU. The multi-GPU runs have not been done yet, so there are no new accuracy or scaling numbers.
+**Status (2026-12-30):** all runs are done with the 1.5B model on two free GPUs. More rollouts fixed the sparse reward, but the model did not learn to pick stocks. Numbers: [EVALUATION.md, section 11](../EVALUATION.md#11-verdict-model-fine-tune-grpo-and-sft). A 7B run and a 4 GPU row have not been done.
 
 ## What was wrong with the earlier runs
 
 | Problem | Fix |
 |---|---|
-| 2 rollouts per prompt, so most prompts gave no signal | 16 to 32 rollouts, generated with vLLM |
+| 2 rollouts per prompt, so most prompts gave no signal | Up to 32 rollouts, generated with vLLM |
 | Training returns ran up to the build date and covered the held-out months | Every return covers 12 months; training returns end before the held-out window |
 | Training used bare text while evaluation used the chat format | Both use the chat format |
 | 140 training prompts, two thirds of them Buy | 1,084 prompts, sampled to equal Buy and Sell |
@@ -16,7 +16,7 @@ A research track, separate from the reports the app writes. It fine-tunes Qwen2.
 
 The overlap matters: 62 of the 117 held-out rows are companies that were also trained on, and copying the training label for the company is right on 50 of those 62. The earlier 41.0% and 43.6% results were trained that way, so they should not be read as clean held-out scores.
 
-More rollouts help less than expected. From the earlier probe (4 rollouts on 140 prompts, 16% mixed), a beta-binomial fit predicts about 29% of prompts with mixed rewards at 16 rollouts and 34% at 32, because the model mostly gives one answer per prompt. Every run logs the real share.
+With the 1.5B model, prompts with mixed rewards went from 28% at 2 rollouts to 80% at 16 and 90% at 32. That is far more than the 29% and 34% predicted from an earlier probe of the 7B model, which varies its answers less, so the 7B model may gain less from extra rollouts.
 
 ## Setup
 
@@ -53,15 +53,24 @@ python scripts/kaggle_runs.py start USER check
 python scripts/kaggle_runs.py fetch USER check
 ```
 
+Kaggle runs two GPU sessions at a time. These two train everything after the pilot and score it, with this machine off:
+
+```bash
+python scripts/kaggle_runs.py start USER pilot serve --name pilot --env "PREFIX=pilot_" "SETS=val"
+python scripts/kaggle_runs.py start USER rollouts serve --name sweep-a --env "PLAN=2:0 8:0 32:0 8:2 32:2" --after pilot --hours 11.8
+python scripts/kaggle_runs.py start USER rollouts serve --name sweep-b --env "PLAN=2:1 8:1 16:1 32:1 2:2 16:2" --hours 11.8
+```
+
 The dataset and notebooks it makes are private, and a session ends by itself when its job is done.
 
-Finished runs are skipped, so a session that ends early can be continued. These vLLM and DeepSpeed steps need Linux and have not been run yet; start with `check`.
+Finished runs are skipped, so a session that ends early can be continued. These vLLM and DeepSpeed steps need Linux; start with `check`. The whole set took 25 GPU hours on Kaggle.
 
 ## Rules for reading the result
 
 - Pick the best checkpoint on `val.jsonl`, never on a held-out set.
 - Compare with the base model on the same examples (`--baseline`). Call it better only if the whole 95% interval is above zero.
 - Always show the score of answering Buy every time next to it.
+- Compare accuracy with `shuffled_accuracy`, the score of the same answers dealt out at random. If they match, the model only changed its mix of answers.
 
 ## Data
 

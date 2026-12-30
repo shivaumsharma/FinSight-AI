@@ -43,12 +43,13 @@ def scaling_table(runs):
 
 
 def rollout_points(runs, dataset):
-    """rollouts per prompt -> [(accuracy, balanced accuracy, share of prompts with mixed rewards)] over seeds."""
+    """rollouts per prompt -> [(accuracy, same answers shuffled, balanced accuracy, share of prompts with mixed rewards)]"""
     points = defaultdict(list)
     for r in runs:
         if r["run_name"].startswith("rollouts_") and dataset in r["evals"]:
             s = r["evals"][dataset]
-            points[r["num_generations"]].append((s["accuracy"], s["balanced_accuracy"], r["rollouts"]["mixed_fraction"]))
+            points[r["num_generations"]].append(
+                (s["accuracy"], s["shuffled_accuracy"], s["balanced_accuracy"], r["rollouts"]["mixed_fraction"]))
     return dict(sorted(points.items()))
 
 
@@ -61,7 +62,10 @@ def plot(points, base, path):
     xs = list(points)
     for x, values in points.items():
         ax.scatter([x] * len(values), [100 * v[0] for v in values], color="#4269d0", alpha=0.45, s=28)
-    ax.plot(xs, [100 * sum(v[0] for v in vs) / len(vs) for vs in points.values()], color="#4269d0", marker="o", label="GRPO (mean of seeds)")
+    means = [100 * sum(v[0] for v in vs) / len(vs) for vs in points.values()]
+    ax.plot(xs, means, color="#4269d0", marker="o", label="GRPO (mean of seeds)")
+    shuffled = [100 * sum(v[1] for v in vs) / len(vs) for vs in points.values()]
+    ax.plot(xs, shuffled, color="#222222", marker="x", linestyle=":", label="The same answers, shuffled")
     low, high = base["ci95"]
     ax.axhspan(100 * low, 100 * high, color="#888888", alpha=0.15, label="Base model, 95% interval")
     ax.axhline(100 * base["accuracy"], color="#666666", linewidth=1)
@@ -87,10 +91,10 @@ def main(argv=None):
     runs = load_runs(args.runs)
     print(scaling_table(runs))
     points = rollout_points(runs, args.dataset)
-    print("\n| Rollouts | Seeds | Accuracy | Balanced accuracy | Prompts with mixed rewards |\n|---:|---:|---:|---:|---:|")
+    print("\n| Rollouts | Seeds | Accuracy | Same answers shuffled | Balanced accuracy | Prompts with mixed rewards |\n|---:|---:|---:|---:|---:|---:|")
     for n, values in points.items():
-        means = [sum(v[i] for v in values) / len(values) for i in range(3)]
-        print(f"| {n} | {len(values)} | {means[0]:.1%} | {means[1]:.1%} | {means[2]:.0%} |")
+        means = [sum(v[i] for v in values) / len(values) for i in range(4)]
+        print(f"| {n} | {len(values)} | {means[0]:.1%} | {means[1]:.1%} | {means[2]:.1%} | {means[3]:.0%} |")
     print(f"\nTotal cost: ${sum(r['cost_usd'] for r in runs):.2f}")
     if args.plot and points and args.base:
         plot(points, json.loads(args.base.read_text(encoding="utf-8"))["score"], args.plot)

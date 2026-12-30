@@ -22,6 +22,7 @@ import summarize_grpo_runs
 import train_grpo
 from app.training import rlvr_metrics as metrics
 from app.training import rlvr_split as split
+from app.training.rlvr_prompt import parse_verdict, read_verdict
 from app.training.rollout_log import LoggedReward, as_chat, completion_text, summarize_rollouts
 
 DATA = Path(__file__).resolve().parents[2] / "scripts" / "rlvr_data"
@@ -144,6 +145,13 @@ def test_score_reports_interval_always_buy_and_unreadable_answers():
     assert s["ci95"][0] < 0.6 < s["ci95"][1]
 
 
+def test_shuffled_accuracy_is_what_the_answer_mix_scores_by_luck():
+    rows = [_row(ret=10, verdict="Buy"), _row(ret=10, verdict="Sell"), _row(ret=-10, verdict="Buy"), _row(ret=-10, verdict="Sell")]
+    s = metrics.score(rows)
+    assert s["accuracy"] == s["shuffled_accuracy"] == 0.5
+    assert metrics.score([_row(ret=10), _row(ret=-10, verdict="Sell")])["shuffled_accuracy"] == 0.5
+
+
 def test_always_buy_gets_no_credit_in_balanced_accuracy():
     s = metrics.score([_row(ret=10)] * 90 + [_row(ret=-10)] * 5 + [_row(ret=0)] * 5)
     assert s["accuracy"] == 0.9 and s["balanced_accuracy"] == pytest.approx(1 / 3)
@@ -210,6 +218,36 @@ def test_served_model_is_scored_timed_and_compared(tmp_path, fake_server):
     assert 0 < report["serving"][0]["latency_p50"] <= report["serving"][0]["latency_p95"]
 
 
+@pytest.mark.parametrize("text, scored, trained_on", [
+    ("Verdict: Buy", "Buy", "Buy"),
+    ("**Verdict:** Hold", "Hold", None),
+    ("**Verdict: Sell**", "Sell", "Sell"),
+    ("Verdict: **Buy**. Later: Verdict: Sell", "Sell", "Sell"),
+    ("Verdict: No clear verdict. I would buy", None, None),
+    ("I would recommend **Sell**", None, None),
+    ("", None, None),
+    (None, None, None),
+])
+def test_scoring_reads_bold_verdicts_and_the_reward_stays_strict(text, scored, trained_on):
+    assert (read_verdict(text), parse_verdict(text)) == (scored, trained_on)
+
+
+def test_rescore_reads_saved_answers_again_and_keeps_the_timings(tmp_path):
+    def save(name, text):
+        answers = [{**_row(f"T{i}", verdict=None), "text": text} for i in range(10)]
+        (tmp_path / name).write_text(json.dumps({"model": name, "dataset": "d", "score": {}, "serving": [{"x": 1}], "answers": answers}), encoding="utf-8")
+        return tmp_path / name
+
+    base, run = save("base", "Verdict: Sell"), save("run", "**Verdict:** Buy")
+    evaluate_served_model.main(["--rescore", str(base)])
+    evaluate_served_model.main(["--rescore", str(run), "--baseline", str(base)])
+    report = json.loads(run.read_text(encoding="utf-8"))
+    assert (report["score"]["accuracy"], report["off_format"], report["serving"]) == (1.0, 10, [{"x": 1}])
+    assert report["vs_baseline"]["difference"] == 1.0
+    with pytest.raises(SystemExit):
+        evaluate_served_model.main(["--model", "m"])
+
+
 def test_a_failing_server_stops_the_evaluation_instead_of_scoring_zero(tmp_path, fake_server):
     data = tmp_path / "d.jsonl"
     data.write_text(json.dumps(_row()) + "\n", encoding="utf-8")
@@ -237,7 +275,7 @@ def test_scaling_table_and_rollout_points(tmp_path):
     (run / "eval_heldout_large.json").write_text(json.dumps({"score": metrics.score([_row()])}), encoding="utf-8")
     runs = summarize_grpo_runs.load_runs(tmp_path)
     assert "| 2 | 1,600 | 1.60x | 80% | 7 | 90% |" in summarize_grpo_runs.scaling_table(runs)
-    assert summarize_grpo_runs.rollout_points(runs, "heldout_large") == {16: [(1.0, 1.0, 0.3)]}
+    assert summarize_grpo_runs.rollout_points(runs, "heldout_large") == {16: [(1.0, 1.0, 1.0, 0.3)]}
 
 
 def test_kaggle_job_is_private_and_valid_python():
