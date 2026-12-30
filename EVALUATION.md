@@ -187,7 +187,34 @@ Trusting DCF's own directional call outperforms the composite blend on every win
 
 The reranker (`cross-encoder/ms-marco-MiniLM-L-6-v2`) makes retrieval *worse* on every metric, live and reproducible, not just a one-time historical result. A separate live A/B recorded in the code at the time this was found: citation-grounding score for a generated NFLX report went from 0.0 (reranker on) to 60.0 (reranker off) — with the reranker active, the report wasn't grounded in any of the evidence it was given. A cross-encoder trained on general web-search relevance (MS MARCO) apparently doesn't transfer to dense SEC filing text. `rag_tool.py` uses raw embedding retrieval directly as a result; the reranker code remains in `app/rag/reranker.py` as a documented, evaluated, and rejected approach rather than being silently deleted.
 
-**Reproduce:** `python scripts/evaluate_retrieval.py`
+### Hybrid search (BM25 + embeddings): tested, not adopted
+
+**Question (2026-12-28):** does adding BM25 keyword search to the bge embeddings, merged with reciprocal rank fusion (`app/rag/hybrid_search.py`), pick better evidence? Parameters are the published defaults (k1 1.2, b 0.75, RRF k 60) and were not tuned. The rule was fixed before the run: hybrid ships only if it raises NDCG@5 on the hand-labeled set without lowering Precision@5 or MRR.
+
+**The benchmark had to be repaired first.** The labels were stored as "the passage at rank N of the embedding search", so the raw-retrieval score depended only on the labels and barely moved when the filings behind them changed (AAPL and MSFT have since filed newer ones, and GOOGL now resolves to a different document). No other retriever could be scored fairly that way. The July 2026 filings the labels were written against are now frozen in `app/evaluation/retrieval_corpus.json` and the labels point at chunk numbers. On that corpus the embedding search scores exactly what the table above recorded in July.
+
+| Hand-labeled set, 7 questions | Embeddings only (production) | Hybrid | Reranked |
+|---|---:|---:|---:|
+| Precision@5 | **0.552** | 0.495 | 0.438 |
+| Recall@pool | **1.000** | 0.903 | 0.547 |
+| NDCG@5 | **0.752** | 0.680 | 0.528 |
+| MRR | 0.786 | 0.786 | 0.548 |
+
+Every passage in hybrid's top 5 had already been labeled, so it is not being marked down for finding passages nobody judged. The reranker's NDCG@5 is lower than the 0.689 above because the ideal ranking now counts every relevant passage, not only the ones the reranker returned.
+
+A second, larger check used 319 LLM-written questions, each paired with the passage it was written from:
+
+| Question/passage pairs, 319 questions | Embeddings only | Hybrid | Difference (95% CI) |
+|---|---:|---:|---:|
+| Hit@1 | 0.749 | **0.793** | +0.044 (+0.016 to +0.072) |
+| Hit@5 | 0.934 | 0.947 | +0.013 (-0.006 to +0.031) |
+| MRR | 0.831 | **0.865** | +0.034 (+0.015 to +0.052) |
+
+**Decision: embeddings only stays the default.** Hybrid lost on the set that decides: by NDCG@5 it was better on two questions (Apple, Netflix) and worse on three (both Microsoft questions and Google). On the Microsoft questions it moved up boilerplate such as non-GAAP definitions and "About Microsoft". A likely cause, not tested separately, is that `RetrievalPlanner` adds generic finance words to the question and BM25 rewards passages that repeat them. The pairs favor hybrid, but those questions reuse words from their own passage, which is the case BM25 is best at and not how people ask.
+
+**Limits:** seven questions is a small set, and one changed label moves these averages. The honest reading is "no evidence that hybrid helps this app's questions", not "hybrid search is worse". It stays available with `RETRIEVAL_MODE=hybrid`, and is worth retesting with more labeled questions or without the added query words.
+
+**Reproduce:** `python scripts/evaluate_retrieval.py` (about two minutes on a CPU, no network once the models are downloaded)
 
 ---
 

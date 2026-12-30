@@ -46,6 +46,7 @@ from typing import List, TypedDict
 
 from langgraph.graph import StateGraph, START, END
 
+from app.core import tracing
 from app.core.research_context import ResearchContext
 from app.core.company_resolver import resolve_companies, is_comparison_question
 from app.agents.agent_constants import NoCompanyDetectedError, TRAILING_TOOLS
@@ -85,7 +86,8 @@ class GraphState(TypedDict):
 def _make_resolve_and_plan_node(planner):
     def node(state: GraphState) -> GraphState:
         context = state["context"]
-        plan = planner.create_plan(context.question)
+        with tracing.step("planner"):
+            plan = planner.create_plan(context.question)
 
         if context.mode == "comparison" and "comparison_tool" not in plan:
             plan.append("comparison_tool")
@@ -131,7 +133,8 @@ def _run_tool_isolated(name: str, tool, context: ResearchContext) -> None:
     an evidence node and a trailing node otherwise differ only in
     whether they also advance state["step"]."""
     try:
-        tool.run(context)
+        with tracing.step(name):
+            tool.run(context)
     except Exception as e:
         logger.warning(f"[langgraph_agent] {name} failed for '{context.question}' (non-fatal, continuing): {e}")
         context.metadata.setdefault("tool_errors", []).append({"tool": name, "error": str(e)})
@@ -226,10 +229,20 @@ class LangGraphResearchAgent:
 
     def run(self, question: str, risk_tolerance: str = "Moderate") -> ResearchContext:
 
-        companies = resolve_companies(question)
+        with tracing.report("langgraph") as trace:
+            context = self._run(question, risk_tolerance, trace)
+        context.add_metadata("run_stats", trace.summary)
+        return context
+
+    def _run(self, question: str, risk_tolerance: str, trace) -> ResearchContext:
+
+        with tracing.step("resolve_company"):
+            companies = resolve_companies(question)
 
         if not companies:
             raise NoCompanyDetectedError(question)
+
+        trace.set_ticker(companies[0])
 
         context = ResearchContext(
             ticker=companies[0],

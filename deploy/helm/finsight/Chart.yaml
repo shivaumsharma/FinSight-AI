@@ -1,0 +1,6 @@
+apiVersion: v2
+name: finsight
+description: FinSight AI backend (FastAPI) and web app (Next.js)
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

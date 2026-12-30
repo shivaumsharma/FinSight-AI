@@ -11,12 +11,25 @@ Responsibilities
 - Return retrieved chunks
 """
 
+import os
 import threading
 
 from app.data.nse_filings_client import NSEFilingsClient
 from app.data.sec_edgar_client import SECEdgarClient
 from app.rag.Text_chunker import FinancialTranscriptChunker
 from app.rag.chroma_store import ChromaVectorStore
+
+# "dense" = embeddings only, "hybrid" = embeddings + BM25. The default is whichever scored better in
+# EVALUATION.md section 2; override with the RETRIEVAL_MODE env var.
+DEFAULT_RETRIEVAL_MODE = "dense"
+
+
+def resolve_retrieval_mode(mode=None):
+    mode = (mode or os.environ.get("RETRIEVAL_MODE") or DEFAULT_RETRIEVAL_MODE).strip().lower()
+    if mode not in ("dense", "hybrid"):
+        raise ValueError(f"RETRIEVAL_MODE must be 'dense' or 'hybrid', got {mode!r}")
+    return mode
+
 
 # Module-level (not per-RAGPipeline-instance) -- a fresh RAGPipeline is
 # constructed per request (see chroma_store.py's own comment), but
@@ -154,9 +167,15 @@ class RAGPipeline:
         query,
         ticker,
         n_results=20,
+        mode=None,
     ):
 
-        results = self.vector_store.query_documents(
+        search = (
+            self.vector_store.query_hybrid
+            if resolve_retrieval_mode(mode) == "hybrid"
+            else self.vector_store.query_documents
+        )
+        results = search(
             query=query,
             n_results=n_results,
             where={"company": ticker},

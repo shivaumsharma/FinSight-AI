@@ -11,6 +11,13 @@ def _hermetic_fundamentals_source(monkeypatch):
     monkeypatch.setenv("FUNDAMENTALS_SOURCE", "yfinance")
 
 
+@pytest.fixture(autouse=True)
+def _traces_go_to_tmp(tmp_path, monkeypatch):
+    """Stubbed runs must not land in the real DATA_DIR/traces, where they would skew the README averages."""
+    from app.core import tracing
+    monkeypatch.setattr(tracing, "TRACE_DIR", tmp_path / "traces")
+
+
 # Titles as the SEC and NSE publish them.
 _US_COMPANIES = {
     "Apple Inc.": "AAPL", "MICROSOFT CORP": "MSFT", "NVIDIA CORP": "NVDA", "AMAZON COM INC": "AMZN",

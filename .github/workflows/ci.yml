@@ -33,7 +33,7 @@ jobs:
       # hand-curated, so a new import in app/ needs its package added here too --
       # the usual symptom is a ModuleNotFoundError at test collection.
       - name: Install test dependencies
-        run: pip install pandas numpy langgraph==1.2.9 redis fastapi httpx yfinance rapidfuzz python-dotenv pywebpush joblib scikit-learn python-multipart pypdf sarvamai xgboost shap reportlab -r requirements-dev.txt
+        run: pip install pandas numpy langgraph==1.2.9 redis fastapi httpx yfinance rapidfuzz python-dotenv pywebpush joblib scikit-learn python-multipart pypdf sarvamai xgboost shap reportlab opentelemetry-sdk==1.27.0 -r requirements-dev.txt
 
       # Excluded (run locally with the full environment):
       #   test_finbert.py          manual smoke test, needs the model stack + Hugging Face
@@ -64,7 +64,7 @@ jobs:
       - name: Install training dependencies
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install "trl>=1.9" "peft>=0.18" "transformers>=4.56" datasets accelerate pandas numpy yfinance requests scikit-learn xgboost rapidfuzz python-dotenv pytest
+          pip install "trl>=1.9" "peft>=0.18" "transformers>=4.56" datasets accelerate pandas numpy yfinance requests scikit-learn xgboost rapidfuzz python-dotenv opentelemetry-sdk==1.27.0 pytest
 
       - name: Run training tests
         run: pytest app/tests/test_rlvr_training.py --tb=short

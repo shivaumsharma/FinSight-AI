@@ -1,0 +1,46 @@
+# Name of a Secret you create yourself with the keys from .env.example (LLM_API_KEY, FINNHUB_API_KEY, API_KEY, ...).
+# Leave empty to start without any: the app runs, but reports need at least the LLM settings.
+existingSecret: ""
+
+backend:
+  image:
+    repository: finsight-api
+    tag: latest
+    pullPolicy: IfNotPresent
+  # Non-secret settings, passed as environment variables.
+  env:
+    LLM_PROVIDER: hosted
+    LLM_BASE_URL: https://api.groq.com/openai/v1
+    LLM_MODEL: openai/gpt-oss-120b
+  resources:
+    requests:
+      cpu: 250m
+      memory: 1Gi
+    # Reports load FinBERT and the embedding model, so the ceiling is well above idle.
+    limits:
+      cpu: "2"
+      memory: 4Gi
+  persistence:
+    size: 10Gi
+    storageClass: ""  # empty = the cluster's default
+
+web:
+  replicas: 2
+  image:
+    repository: finsight-web
+    tag: latest
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+ingress:
+  enabled: false
+  className: ""
+  host: finsight.example.com
+  # Login cookies are only sent over HTTPS, so set this for any host other than localhost.
+  tlsSecretName: ""

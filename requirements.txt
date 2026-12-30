@@ -95,3 +95,8 @@ sarvamai==0.1.33
 # never touches it. No-ops entirely (see snowflake_accuracy_store.py's
 # connect()) when the SNOWFLAKE_* env vars aren't set.
 snowflake-connector-python==4.7.3
+
+# LLM tracing (app/core/tracing.py). chromadb already pulls both in; pinned here because the app now
+# imports them directly. 1.27 is the newest line that accepts the protobuf 3.20 pin above.
+opentelemetry-sdk==1.27.0
+opentelemetry-exporter-otlp-proto-grpc==1.27.0

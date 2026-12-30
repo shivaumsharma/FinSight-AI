@@ -20,6 +20,11 @@ models/
 narrative_comparison/
 /reports/
 llm_logs/
+traces/
+edgar_facts_cache/
+logs/
+.claude/
+*.gif
 *.db
 
 # Frontend, MLflow tracking data, and a local scratch data dir -- none
