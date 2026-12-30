@@ -43,6 +43,7 @@ from typing import Dict, List, Optional
 from yfinance.data import YfData
 
 from app.core.company_resolver import get_company_name
+from app.data.market_data import get_usd_conversion_rate
 from app.reasoning.market_movers import get_tracked_universe
 
 _screener_cache: dict = {}
@@ -124,8 +125,8 @@ def _passes_filters(row: dict, filters: Dict[str, Optional[float]]) -> bool:
     docstring gives for dividend_yield specifically, applied uniformly
     to every field here."""
     checks = [
-        ("market_cap_min", "market_cap", lambda v, b: v >= b),
-        ("market_cap_max", "market_cap", lambda v, b: v <= b),
+        ("market_cap_min", "market_cap_usd", lambda v, b: v >= b),
+        ("market_cap_max", "market_cap_usd", lambda v, b: v <= b),
         ("pe_max", "pe_ratio", lambda v, b: v <= b),
         ("pb_max", "pb_ratio", lambda v, b: v <= b),
         ("dividend_yield_min", "dividend_yield", lambda v, b: v >= b),
@@ -143,6 +144,15 @@ def _passes_filters(row: dict, filters: Dict[str, Optional[float]]) -> bool:
     return True
 
 
+def _add_market_cap_usd(rows: List[dict]) -> None:
+    """Yahoo gives market cap in the listing's own currency, so rupees and dollars can't be compared as they are.
+    None when the exchange rate is unavailable: such a row sorts last and fails a market cap filter."""
+    rates = {currency: get_usd_conversion_rate(currency) for currency in {row["currency"] for row in rows}}
+    for row in rows:
+        rate, market_cap = rates[row["currency"]], row["market_cap"]
+        row["market_cap_usd"] = market_cap * rate if rate and market_cap is not None else None
+
+
 def run_screener(
     filters: Dict[str, Optional[float]],
     sort_by: str = "market_cap",
@@ -150,15 +160,19 @@ def run_screener(
     limit: int = 50,
 ) -> dict:
     """Filters + sorts the Tracked Universe's fundamentals snapshot.
+    Market cap bounds and sorting are in US dollars.
     sort_by falling outside the known numeric fields is treated as
     "market_cap" rather than raising -- a screener page is not worth a
     500 over a bad query param, same "degrade, don't error" posture as
     the rest of this app's read-only market endpoints."""
     if sort_by not in _NUMERIC_FIELDS:
         sort_by = "market_cap"
+    if sort_by == "market_cap":
+        sort_by = "market_cap_usd"
 
     fundamentals = _get_universe_fundamentals()
     rows = [{"ticker": ticker, **data} for ticker, data in fundamentals.items()]
+    _add_market_cap_usd(rows)
     matched = [row for row in rows if _passes_filters(row, filters)]
 
     # None-valued sort field sinks to the end regardless of sort

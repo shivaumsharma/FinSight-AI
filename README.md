@@ -33,6 +33,17 @@ An AI agent for equity research. Ask about a listed company and it plans which t
 
 Measured over 6 reports on US companies with a local 7B model on my laptop, using saved filings. The Groq cost applies its price for gpt-oss-120b to the same token counts. Writing the report takes 32 of the 56 seconds. Every run is traced, and `python scripts/trace_summary.py` prints these averages.
 
+## Training experiment
+
+I also trained a small language model (Qwen2.5 1.5B) with reinforcement learning to answer Buy, Hold or Sell. It ran on two free Kaggle GPUs with DeepSpeed and vLLM, and is not used in the reports.
+
+- Trying 32 answers per question instead of 2 raised the share of questions the model could learn from, from 28% to 90%.
+- Two GPUs trained 1.54 times as fast as one.
+- On 911 test companies, accuracy rose from 22.8% to 32.6%. Always answering Buy scores 60.4%.
+- The gain came from saying Hold less often, not from picking better stocks. It is also no better than my earlier 7B model (32.5% against 43.6% on the same 117 examples).
+
+The full numbers are in [section 11 of the evaluation](EVALUATION.md#11-verdict-model-fine-tune-grpo-and-sft).
+
 ## How it works
 
 | Part | Built with |
@@ -65,6 +76,8 @@ Run the tests with `pytest app/tests/`. To run it on Kubernetes, see the [Helm s
 ## More detail
 
 - [Full project write-up](docs/DETAILS.md): every feature, the architecture, deployment and screenshots.
+- [Five real bugs written up as support tickets](docs/support/TICKETS.md), with a [triage and escalation SOP](docs/support/SOP.md).
+- [User acceptance test for the Screener](docs/uat/SCREENER.md): 10 cases and a sign-off sheet, not yet run.
 - [How it was evaluated](EVALUATION.md): the accuracy method, the backtests and what didn't work.
 
 Built by Shivaum Shekhar Sharma. Assisted by Claude.

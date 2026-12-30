@@ -47,7 +47,7 @@ class PointInTimeUnavailable(Exception):
 
 
 def build_point_in_time_context(
-    ticker: str, as_of_date, today_date, market_history
+    ticker: str, as_of_date, today_date, market_history, raw_data: Optional[dict] = None
 ) -> Tuple[ResearchContext, float]:
     """
     Reconstructs what `ticker` looked like as of `as_of_date` (no
@@ -57,10 +57,14 @@ def build_point_in_time_context(
     [as_of_date, today_date] instead of a derived rating, so the caller
     can build a training prompt and use the realized return as reward
     ground truth without the rule-based rating ever entering the prompt.
-    """
-    stock = yf.Ticker(ticker)
 
-    price_history = _tz_naive(stock.history(period="10y"))
+    `today_date` is the date the return is measured to. `raw_data` is
+    phase2_backtest._fetch_raw_ticker_data()'s dict, for callers scoring
+    one ticker at several dates; fetched here when omitted.
+    """
+    stock = None if raw_data else yf.Ticker(ticker)
+
+    price_history = raw_data["price_history"] if raw_data else _tz_naive(stock.history(period="10y"))
     if price_history is None or price_history.empty:
         raise PointInTimeUnavailable(f"{ticker}: no price history available")
 
@@ -86,9 +90,10 @@ def build_point_in_time_context(
 
     beta = _trailing_beta(price_history, market_history, as_of_date) or 1.2
 
-    income = stock.financials
-    balance = stock.balance_sheet
-    cashflow = stock.cashflow
+    if raw_data:
+        income, balance, cashflow = raw_data["income"], raw_data["balance"], raw_data["cashflow"]
+    else:
+        income, balance, cashflow = stock.financials, stock.balance_sheet, stock.cashflow
     if income.empty or balance.empty or cashflow.empty:
         raise PointInTimeUnavailable(f"{ticker}: financial statements unavailable")
 

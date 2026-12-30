@@ -363,6 +363,13 @@ def _run_job(job_id: str, question: str, orchestrator_name: str,
         # raised first) never had an entry to begin with.
         _job_progress.pop(job_id, None)
 
+        # No row means the account was deleted while this report was running, so its PDF must go too.
+        try:
+            if db.get_job(job_id) is None:
+                (REPORTS_DIR / f"{job_id}.pdf").unlink(missing_ok=True)
+        except Exception as e:
+            logger.error(f"[job {job_id}] could not check for a deleted account's PDF: {e}")
+
 
 def get_job_progress(job_id: str) -> Optional[Dict[str, Any]]:
     """Real per-step progress for a hand_rolled-orchestrator job still in
